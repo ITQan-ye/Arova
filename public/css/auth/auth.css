@@ -1,0 +1,520 @@
+/**
+ * AROVA — Authentication Pages CSS
+ * Split screen: Visual Banner with Animated Fashion Showcase + Clean Form Area
+ * Fully responsive for mobile and small screens.
+ */
+
+.auth-wrapper {
+    display: flex;
+    min-height: 100vh;
+    width: 100%;
+    background-color: var(--color-white);
+}
+
+/* Right Section: Form Container (In RTL, this is on the right) */
+.auth-form-section {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 2.25rem 2rem;
+    background-color: var(--color-white);
+    overflow-y: auto;
+}
+
+.auth-form-card {
+    width: 100%;
+    max-width: 440px;
+}
+
+/* Header & Brand with Logo */
+.auth-brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 1.5rem;
+}
+
+.auth-logo-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    transition: transform var(--transition-fast);
+}
+
+.auth-logo-link:hover {
+    transform: scale(1.03);
+}
+
+.auth-logo-img {
+    max-height: 62px;
+    width: auto;
+    object-fit: contain;
+    filter: drop-shadow(0 2px 8px rgba(112, 45, 67, 0.12));
+}
+
+.auth-header {
+    text-align: center;
+    margin-bottom: 1.75rem;
+}
+
+.auth-title {
+    font-size: 1.45rem;
+    font-weight: 800;
+    color: var(--color-text);
+    margin-bottom: 0.35rem;
+}
+
+.auth-subtitle {
+    font-size: 0.88rem;
+    color: var(--color-text-muted);
+    line-height: 1.5;
+}
+
+/* Form Groups & Inputs */
+.form-group {
+    margin-bottom: 1.15rem;
+    position: relative;
+}
+
+.form-label {
+    display: block;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--color-text);
+    margin-bottom: 0.35rem;
+}
+
+.form-label .optional {
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+    font-weight: 400;
+}
+
+.input-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.form-input {
+    width: 100%;
+    padding: 0.75rem 0.95rem;
+    border: 1.5px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background-color: #FAFAFA;
+    color: var(--color-text);
+    font-size: 0.9rem;
+    transition: all var(--transition-fast);
+}
+
+.form-input:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    background-color: var(--color-white);
+    box-shadow: 0 0 0 3px rgba(112, 45, 67, 0.1);
+}
+
+.form-input.is-invalid {
+    border-color: var(--color-danger);
+    background-color: #FFF5F7;
+}
+
+.password-toggle-btn {
+    position: absolute;
+    left: 0.85rem;
+    background: none;
+    border: none;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    padding: 0.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: color var(--transition-fast);
+}
+
+.password-toggle-btn:hover {
+    color: var(--color-primary);
+}
+
+/* Checkboxes & Form Options */
+.form-options {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1.25rem;
+}
+
+.checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    user-select: none;
+}
+
+.checkbox-label input[type="checkbox"] {
+    accent-color: var(--color-primary);
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+}
+
+/* Buttons */
+.btn-primary {
+    width: 100%;
+    padding: 0.8rem 1.25rem;
+    background-color: var(--color-primary);
+    color: var(--color-white);
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    box-shadow: 0 2px 6px rgba(112, 45, 67, 0.2);
+}
+
+.btn-primary:hover {
+    background-color: var(--color-primary-dark);
+    box-shadow: 0 4px 12px rgba(112, 45, 67, 0.3);
+    transform: translateY(-1px);
+}
+
+.btn-primary:active {
+    transform: translateY(0);
+}
+
+.btn-primary:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.auth-switch-link {
+    text-align: center;
+    margin-top: 1.5rem;
+    font-size: 0.85rem;
+    color: var(--color-text-muted);
+}
+
+.auth-switch-link a {
+    color: var(--color-primary);
+    font-weight: 700;
+}
+
+.auth-switch-link a:hover {
+    text-decoration: underline;
+}
+
+/* Alerts & Feedback */
+.alert {
+    padding: 0.85rem 1.15rem;
+    border-radius: var(--radius-sm);
+    margin-bottom: 1.25rem;
+    font-size: 0.85rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    line-height: 1.5;
+}
+
+.alert-danger {
+    background-color: var(--color-danger-bg);
+    color: var(--color-danger);
+    border: 1px solid rgba(194, 24, 91, 0.2);
+}
+
+.alert-success {
+    background-color: var(--color-success-bg);
+    color: var(--color-success);
+    border: 1px solid rgba(46, 125, 50, 0.2);
+}
+
+.alert-info {
+    background-color: var(--color-info-bg);
+    color: var(--color-info);
+    border: 1px solid rgba(2, 136, 209, 0.2);
+}
+
+/* ==========================================================================
+   Left Section: Luxury Burgundy Visual Showcase with Animated Image
+   ========================================================================== */
+.auth-visual-section {
+    flex: 1.15;
+    background: linear-gradient(145deg, #481629 0%, #702D43 70%, #853750 100%);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 3rem;
+    color: var(--color-white);
+    position: relative;
+    overflow: hidden;
+}
+
+.auth-visual-bg-pattern {
+    position: absolute;
+    inset: 0;
+    opacity: 0.08;
+    background-image: radial-gradient(#FFFFFF 1.5px, transparent 1.5px);
+    background-size: 24px 24px;
+    pointer-events: none;
+}
+
+.auth-visual-accent {
+    position: absolute;
+    width: 320px;
+    height: 320px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(233, 221, 204, 0.15) 0%, transparent 70%);
+    bottom: -60px;
+    left: -60px;
+    pointer-events: none;
+}
+
+.auth-visual-main {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    margin: 1.5rem 0;
+}
+
+/* Animated Fashion Showcase Card */
+.auth-visual-image-box {
+    position: relative;
+    width: 100%;
+    max-width: 380px;
+    overflow: hidden;
+    animation: authFloatAnim 6s ease-in-out infinite;
+}
+
+.auth-visual-img {
+    width: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+
+/* Float Animation */
+@keyframes authFloatAnim {
+
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+
+    50% {
+        transform: translateY(-10px);
+    }
+}
+
+/* Centered Text Underneath Image */
+.auth-visual-content-center {
+    text-align: center;
+    margin: 1.75rem auto 0;
+    max-width: 440px;
+    position: relative;
+    z-index: 2;
+}
+
+.visual-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.9rem;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: var(--radius-full);
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--color-beige);
+    margin-bottom: 0.85rem;
+}
+
+.visual-headline {
+    font-size: 1.65rem;
+    font-weight: 800;
+    line-height: 1.35;
+    margin-bottom: 0.65rem;
+    color: #FFFFFF;
+}
+
+.visual-subtext {
+    font-size: 0.88rem;
+    line-height: 1.7;
+    color: rgba(255, 255, 255, 0.82);
+    margin-bottom: 1.25rem;
+}
+
+.preview-steps {
+    display: flex;
+    justify-content: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.step-item {
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    padding: 0.35rem 0.75rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.75rem;
+    color: rgba(255, 255, 255, 0.9);
+    font-weight: 600;
+}
+
+.auth-visual-footer {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.78rem;
+    color: rgba(255, 255, 255, 0.65);
+    border-top: 1px solid rgba(255, 255, 255, 0.15);
+    padding-top: 1.25rem;
+}
+
+/* ==========================================================================
+   Mobile & Responsive Adjustments (Professional Multi-Screen Support)
+   ========================================================================== */
+@media (max-width: 992px) {
+    .auth-wrapper {
+        flex-direction: column-reverse;
+        /* Form on top, visual below for clean mobile UX */
+    }
+
+    .auth-form-section {
+        padding: 2rem 1.25rem;
+        flex: none;
+        width: 100%;
+    }
+
+    .auth-visual-section {
+        flex: none;
+        padding: 2.5rem 1.25rem;
+        text-align: center;
+    }
+
+    .auth-visual-image-box {
+        max-width: 280px;
+    }
+
+    .auth-visual-img {
+        height: 240px;
+    }
+
+    .visual-headline {
+        font-size: 1.35rem;
+    }
+
+    .visual-subtext {
+        font-size: 0.82rem;
+    }
+
+    .auth-visual-footer {
+        flex-direction: column;
+        gap: 0.5rem;
+        text-align: center;
+    }
+}
+
+@media (max-width: 480px) {
+    .auth-form-section {
+        padding: 1.5rem 1rem;
+    }
+
+    .auth-title {
+        font-size: 1.25rem;
+    }
+
+    .form-options {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.65rem;
+    }
+
+    .auth-logo-img {
+        max-height: 52px;
+    }
+
+    .auth-visual-image-box {
+        max-width: 240px;
+    }
+
+    .auth-visual-img {
+        height: 200px;
+    }
+}
+
+/* ============================================
+   Back to Home Link (Visual Section - Top Right)
+   ============================================ */
+.back-home-link {
+    position: absolute;
+    top: 1.5rem;
+    right: 1.5rem;
+    /* يمين القسم البصري */
+    z-index: 10;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.55rem 1.1rem;
+    background: rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 50px;
+    color: #fff;
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: all 0.3s ease;
+}
+
+.back-home-link i {
+    font-size: 0.85rem;
+    transition: transform 0.3s ease;
+}
+
+.back-home-link:hover {
+    background: rgba(255, 255, 255, 0.22);
+    border-color: rgba(255, 255, 255, 0.45);
+    transform: translateY(-2px);
+    color: #fff;
+    text-decoration: none;
+}
+
+.back-home-link:hover i {
+    transform: translateX(-4px);
+    /* سهم لليسار عند hover (RTL) */
+}
+
+/* إخفاء النص على الشاشات الصغيرة والاكتفاء بالأيقونة */
+@media (max-width: 768px) {
+    .back-home-link {
+        top: 1rem;
+        right: 1rem;
+        padding: 0.6rem 0.75rem;
+    }
+
+    .back-home-link span {
+        display: none;
+    }
+}

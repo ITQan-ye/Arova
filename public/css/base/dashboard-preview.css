@@ -1,0 +1,141 @@
+/**
+ * AROVA — Initial Dashboard Shell & Test Styles
+ */
+
+.dash-container {
+    max-width: 1000px;
+    margin: 2.5rem auto;
+    padding: 0 1.5rem;
+}
+
+.dash-header-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background-color: var(--color-white);
+    padding: 1.25rem 2rem;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    border: 1px solid var(--color-border);
+    margin-bottom: 2rem;
+}
+
+.dash-brand-title {
+    font-size: 1.5rem;
+    font-weight: 900;
+    color: var(--color-primary);
+}
+
+.dash-user-nav {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+}
+
+.dash-role-badge {
+    padding: 0.35rem 0.9rem;
+    border-radius: var(--radius-full);
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+.badge-admin {
+    background-color: #EDE7F6;
+    color: #512DA8;
+}
+
+.badge-employee {
+    background-color: #E0F2F1;
+    color: #00796B;
+}
+
+.badge-customer {
+    background-color: #FCE4EC;
+    color: #C2185B;
+}
+
+.badge-tailor {
+    background-color: #FFF3E0;
+    color: #E65100;
+}
+
+.badge-fabric_shop {
+    background-color: #E3F2FD;
+    color: #1565C0;
+}
+
+.btn-logout {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.5rem 1.1rem;
+    background-color: #FFF5F5;
+    color: #D32F2F;
+    border: 1px solid #FFCDD2;
+    border-radius: var(--radius-md);
+    font-size: 0.88rem;
+    font-weight: 600;
+    transition: all var(--transition-fast);
+}
+
+.btn-logout:hover {
+    background-color: #FFEBEE;
+    color: #B71C1C;
+}
+
+.dash-card {
+    background-color: var(--color-white);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--color-border);
+    padding: 2.5rem;
+    box-shadow: var(--shadow-sm);
+}
+
+.dash-welcome-title {
+    font-size: 1.8rem;
+    font-weight: 800;
+    color: var(--color-text);
+    margin-bottom: 0.5rem;
+}
+
+.dash-welcome-subtitle {
+    color: var(--color-text-muted);
+    font-size: 1.05rem;
+    margin-bottom: 2rem;
+}
+
+.dash-info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1.25rem;
+    margin-bottom: 2rem;
+}
+
+.info-item {
+    background-color: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: 1.25rem;
+}
+
+.info-label {
+    font-size: 0.85rem;
+    color: var(--color-text-muted);
+    margin-bottom: 0.35rem;
+}
+
+.info-value {
+    font-size: 1.2rem;
+    font-weight: 800;
+    color: var(--color-primary-dark);
+}
+
+.phase-notice {
+    background-color: #F8F9FA;
+    border-right: 4px solid var(--color-primary);
+    padding: 1.25rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.95rem;
+    color: var(--color-text);
+    line-height: 1.7;
+}

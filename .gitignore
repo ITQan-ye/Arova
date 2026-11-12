@@ -1,0 +1,21 @@
+# Environment and sensitive keys
+.env
+*.log
+
+# System & OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Temporary & Scratch scripts
+scratch/
+scratch_check.php
+
+# IDE & Editor files
+.idea/
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
