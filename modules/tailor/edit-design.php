@@ -84,30 +84,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && (!isset($_POST['action']) |
     }
 
     $primaryImageName = $design['primary_image'];
-    if (isset($_FILES['primary_image']) && $_FILES['primary_image']['error'] === UPLOAD_ERR_OK) {
-        $file = $_FILES['primary_image'];
-        $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-        $allowed = ['jpg', 'jpeg', 'png', 'webp'];
-
-        if (!in_array($ext, $allowed)) {
-            $errors[] = 'صيغة الصورة الرئيسية غير مدعومة. يرجى رفع ملف JPG أو PNG أو WEBP.';
+    if (isset($_FILES['primary_image']) && $_FILES['primary_image']['error'] !== UPLOAD_ERR_NO_FILE) {
+        $upRes = uploadValidatedImage($_FILES['primary_image'], 'designs', 'design', 5, true);
+        if ($upRes['success']) {
+            $primaryImageName = $upRes['filename'];
         } else {
-            $uploadDir = ROOT_PATH . '/uploads/designs/';
-            if (!is_dir($uploadDir)) {
-                mkdir($uploadDir, 0755, true);
-            }
-            $pubDir = ROOT_PATH . '/public/uploads/designs/';
-            if (!is_dir($pubDir)) {
-                mkdir($pubDir, 0755, true);
-            }
-
-            $primaryImageName = 'design_' . time() . '_' . uniqid() . '.' . $ext;
-            if (!move_uploaded_file($file['tmp_name'], $uploadDir . $primaryImageName)) {
-                $errors[] = 'حدث خطأ أثناء حفظ الصورة الجديدة.';
-                $primaryImageName = $design['primary_image'];
-            } else {
-                @copy($uploadDir . $primaryImageName, $pubDir . $primaryImageName);
-            }
+            $errors[] = $upRes['error'];
         }
     }
 
@@ -119,29 +101,24 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && (!isset($_POST['action']) |
         ");
         $upd->execute([$title, $category, $basePrice, $estimatedDays, $description, $primaryImageName, $isActive, $designId, $tailorId]);
 
-        // Upload additional gallery images if any
+        // Upload additional gallery images if any (MIME + getimagesize verified)
         if (!empty($_FILES['gallery_images']['name'][0])) {
             $gFiles = $_FILES['gallery_images'];
-            $uploadDir = ROOT_PATH . '/uploads/designs/';
-            if (!is_dir($uploadDir)) {
-                mkdir($uploadDir, 0755, true);
-            }
-            $pubDir = ROOT_PATH . '/public/uploads/designs/';
-            if (!is_dir($pubDir)) {
-                mkdir($pubDir, 0755, true);
-            }
-
             for ($i = 0; $i < count($gFiles['name']); $i++) {
-                if ($gFiles['error'][$i] === UPLOAD_ERR_OK) {
-                    $gExt = strtolower(pathinfo($gFiles['name'][$i], PATHINFO_EXTENSION));
-                    if (in_array($gExt, ['jpg', 'jpeg', 'png', 'webp'])) {
-                        $gName = 'design_gal_' . time() . '_' . uniqid() . '_' . $i . '.' . $gExt;
-                        if (move_uploaded_file($gFiles['tmp_name'][$i], $uploadDir . $gName)) {
-                            @copy($uploadDir . $gName, $pubDir . $gName);
-                            $insGal = $db->prepare("INSERT INTO design_images (design_id, image_path, caption) VALUES (?, ?, ?)");
-                            $insGal->execute([$designId, $gName, 'تفاصيل زاوية إضافية للتصميم']);
-                        }
-                    }
+                if (($gFiles['error'][$i] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+                    continue;
+                }
+                $singleFile = [
+                    'name'     => $gFiles['name'][$i],
+                    'type'     => $gFiles['type'][$i],
+                    'tmp_name' => $gFiles['tmp_name'][$i],
+                    'error'    => $gFiles['error'][$i],
+                    'size'     => $gFiles['size'][$i],
+                ];
+                $gRes = uploadValidatedImage($singleFile, 'designs', 'design_gal_' . $i, 5, true);
+                if ($gRes['success']) {
+                    $insGal = $db->prepare("INSERT INTO design_images (design_id, image_path, caption) VALUES (?, ?, ?)");
+                    $insGal->execute([$designId, $gRes['filename'], 'تفاصيل زاوية إضافية للتصميم']);
                 }
             }
         }
@@ -193,7 +170,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                 </div>
             </div>
             <div class="detail-panel-body" style="padding: 1.5rem;">
-                <form method="POST" action="" enctype="multipart/form-data" id="editDesignForm">
+                <form method="POST" action="" enctype="multipart/form-data" id="editDesignForm"> <?= getCsrfField() ?>
                     <input type="hidden" name="action" value="save_design">
 
                     <div class="form-grid-2">
@@ -312,7 +289,7 @@ require_once __DIR__ . '/includes/layout-start.php';
 
                 <!-- Hidden forms for deleting gallery images -->
                 <?php foreach ($galleryImages as $g): ?>
-                    <form id="delForm_<?= $g['id'] ?>" method="POST" action="" onsubmit="return confirm('هل تريدين حذف هذه الصورة من المعرض؟');" style="display: none;">
+                    <form id="delForm_<?= $g['id'] ?>" method="POST" action="" onsubmit="return confirm('هل تريدين حذف هذه الصورة من المعرض؟');" style="display: none;"> <?= getCsrfField() ?>
                         <input type="hidden" name="action" value="delete_gallery_image">
                         <input type="hidden" name="image_id" value="<?= $g['id'] ?>">
                     </form>

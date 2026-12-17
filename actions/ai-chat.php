@@ -12,10 +12,22 @@ header('Content-Type: application/json; charset=UTF-8');
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../app/Services/GeminiService.php';
 
 $currentUser = getCurrentUser();
 $role = $currentUser['role'] ?? 'guest';
 $userName = $currentUser['full_name'] ?? 'ضيفنا الكريم';
+
+// Enforce rate limiting
+$rateCheck = GeminiService::checkRateLimit();
+if (!$rateCheck['allowed']) {
+    http_response_code(429);
+    echo json_encode([
+        'success' => false,
+        'error' => "تم تجاوز الحد المسموح للطلبات المتتالية. يرجى الانتظار {$rateCheck['retry_after']} ثانية قبل المحاولة مجدداً."
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 
 // Read JSON input
 $raw = file_get_contents('php://input');
@@ -27,6 +39,14 @@ if (empty($message)) {
     echo json_encode([
         'success' => false,
         'error' => 'يرجى إرسال رسالة للمساعد الذكي.'
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if (mb_strlen($message, 'UTF-8') > GeminiService::MAX_MESSAGE_LENGTH) {
+    echo json_encode([
+        'success' => false,
+        'error' => 'الرسالة طويلة جداً. الحد الأقصى المسموح به هو ' . GeminiService::MAX_MESSAGE_LENGTH . ' حرف.'
     ], JSON_UNESCAPED_UNICODE);
     exit;
 }
@@ -54,63 +74,14 @@ $systemPrompt = "أنت «مساعد AROVA الذكي» (AROVA AI)، المسا�
 4. إذا سأل المستخدم عن حساب كمية القماش أو المقاسات، قدم أرقاماً تقديرية نموذجية دقيقة مستندة إلى خبرات الخياطة الاحترافية في AROVA.
 5. الإيجاز والتركيز دون حشو، وكن داعماً ومفيداً دائماً.";
 
-// 2. Check for Gemini API Key in Environment or Constants
-$apiKey = getenv('GEMINI_API_KEY') ?: (defined('GEMINI_API_KEY') ? GEMINI_API_KEY : '');
-if (empty($apiKey) && file_exists(ROOT_PATH . '/.env')) {
-    $envContent = file_get_contents(ROOT_PATH . '/.env');
-    if (preg_match('/GEMINI_API_KEY\s*=\s*["\']?([^"\'\s]+)/', $envContent, $m)) {
-        $apiKey = $m[1];
-    }
-}
-
+// 2. Try External Gemini API securely via GeminiService (SSL verification enforced)
 $reply = null;
 $provider = 'local_engine';
 
-// Try External Gemini API if key exists
-if (!empty($apiKey)) {
-    try {
-        $endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=' . urlencode($apiKey);
-        $payload = [
-            'system_instruction' => [
-                'parts' => [['text' => $systemPrompt]]
-            ],
-            'contents' => [
-                [
-                    'role' => 'user',
-                    'parts' => [['text' => $message]]
-                ]
-            ],
-            'generationConfig' => [
-                'temperature' => 0.7,
-                'maxOutputTokens' => 800
-            ]
-        ];
-
-        $ch = curl_init($endpoint);
-        curl_setopt_array($ch, [
-            CURLOPT_POST => true,
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-            CURLOPT_POSTFIELDS => json_encode($payload),
-            CURLOPT_TIMEOUT => 15,
-            CURLOPT_SSL_VERIFYPEER => false
-        ]);
-
-        $res = curl_exec($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-
-        if ($httpCode === 200 && $res) {
-            $data = json_decode($res, true);
-            $candidateText = $data['candidates'][0]['content']['parts'][0]['text'] ?? '';
-            if (!empty($candidateText)) {
-                $reply = trim($candidateText);
-                $provider = 'gemini';
-            }
-        }
-    } catch (Exception $e) {
-        $reply = null;
-    }
+$geminiRes = GeminiService::askGemini($message, $systemPrompt);
+if ($geminiRes['success'] && !empty($geminiRes['reply'])) {
+    $reply = $geminiRes['reply'];
+    $provider = 'gemini';
 }
 
 // 3. Fallback: Intelligent Contextual Domain Expert Engine

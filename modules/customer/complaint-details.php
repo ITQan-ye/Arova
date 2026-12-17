@@ -138,7 +138,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                 <?php endif; ?>
 
                 <?php if ($complaint['status'] !== 'resolved' && $complaint['status'] !== 'closed'): ?>
-                    <form method="POST" action="" style="border-top: 1px solid #E2E8F0; padding-top: 1rem;">
+                    <form method="POST" action="" style="border-top: 1px solid #E2E8F0; padding-top: 1rem;"> <?= getCsrfField() ?>
                         <label style="font-size: 0.82rem; font-weight: 700; color: #1E293B; display: block; margin-bottom: 0.35rem;">
                             إضافة رد جديد أو مستجدات للإدارة:
                         </label>

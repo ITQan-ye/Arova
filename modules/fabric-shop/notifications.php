@@ -15,7 +15,7 @@ $breadcrumbs = [
 ];
 
 $pageActions = '
-    <form method="POST" action="" style="display:inline;">
+    <form method="POST" action="" style="display:inline;"> <?= getCsrfField() ?>
         <input type="hidden" name="mark_all_read" value="1">
         <button type="submit" class="btn-icon-only" title="تحديد جميع التنبيهات كمقروءة">
             <i class="fas fa-check-double"></i>
@@ -75,8 +75,8 @@ require_once __DIR__ . '/includes/layout-start.php';
                         </div>
 
                         <?php if (!empty($n['link'])): ?>
-                            <a href="<?= htmlspecialchars(getBaseUrl($n['link'])) ?>" class="btn btn-outline-secondary btn-sm" style="white-space: nowrap;">
-                                عرض التفاصيل <i class="fas fa-chevron-left" style="font-size: 0.65rem;"></i>
+                            <a href="<?= htmlspecialchars(getBaseUrl($n['link'])) ?>" class="btn-icon-only btn-sm" title="عرض التفاصيل">
+                                <i class="fas fa-eye"></i>
                             </a>
                         <?php endif; ?>
                     </div>

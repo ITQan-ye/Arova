@@ -15,7 +15,7 @@ $breadcrumbs = [
 ];
 
 $pageActions = '
-    <form method="POST" action="" style="display:inline;">
+    <form method="POST" action="" style="display:inline;"> <?= getCsrfField() ?>
         <input type="hidden" name="mark_all_read" value="1">
         <button type="submit" class="btn-icon-only" title="تحديد جميع التنبيهات كمقروءة">
             <i class="fas fa-check-double"></i>

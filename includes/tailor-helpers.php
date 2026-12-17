@@ -7,6 +7,7 @@ defined('AROVA_ACCESS') or define('AROVA_ACCESS', true);
 
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/fabric-status-helpers.php';
 
 /**
  * Returns the tailor record for a given user_id
@@ -270,4 +271,96 @@ function notifyOrderParty(PDO $pdo, int $orderId, string $targetParty, string $t
         error_log("notifyOrderParty error: " . $e->getMessage());
         return false;
     }
+}
+
+/**
+ * Execution stage transition table shared across tailor/execution.php & tailor/order-details.php
+ */
+const TAILOR_EXECUTION_CHOICES = [
+    'cutting'            => ['stage' => 'cutting', 'status' => 'in_progress', 'label' => '1. مرحلة القص وتجهيز القماش', 'short' => 'القص والتحضير', 'icon' => 'fa-scissors'],
+    'sewing'             => ['stage' => 'sewing', 'status' => 'in_progress', 'label' => '2. مرحلة الخياطة والتجميع والتطريز', 'short' => 'الخياطة والتطريز', 'icon' => 'fa-shirt'],
+    'fitting'            => ['stage' => 'fitting', 'status' => 'ready_for_fitting', 'label' => '3. جاهز لجلسة التجربة والمعاينة (البروفة)', 'short' => 'جلسة التجربة', 'icon' => 'fa-vest'],
+    'final_finishing'    => ['stage' => 'final_finishing', 'status' => 'in_progress', 'label' => '4. مرحلة التشطيب والكي واللمسات النهائية', 'short' => 'التشطيب والكي', 'icon' => 'fa-wand-magic-sparkles'],
+    'ready_for_delivery' => ['stage' => 'final_finishing', 'status' => 'ready_for_delivery', 'label' => '5. الفستان مكتمل وجاهز للتسليم النهائي للعميلة', 'short' => 'جاهز للتسليم', 'icon' => 'fa-box-open'],
+    'completed'          => ['stage' => 'final_finishing', 'status' => 'completed', 'label' => '6. تم تسليم الفستان واكتمال الطلب بنجاح', 'short' => 'تم التسليم', 'icon' => 'fa-gift']
+];
+
+/**
+ * Updates a tailor order's execution stage/status, logs history, and notifies the customer.
+ */
+function updateTailorOrderExecutionStage(
+    PDO $pdo,
+    array $order,
+    int $tailorId,
+    int $userId,
+    string $chosenKey,
+    string $notes = ''
+): array {
+    $orderId = (int)($order['id'] ?? 0);
+    if ($orderId <= 0) {
+        return ['success' => false, 'error' => 'الطلب المحدد غير صالح.'];
+    }
+
+    $executionGate = canTailorStartExecution($pdo, $order);
+    if (!$executionGate['allowed']) {
+        return ['success' => false, 'error' => $executionGate['reason']];
+    }
+
+    if (!array_key_exists($chosenKey, TAILOR_EXECUTION_CHOICES) && !array_key_exists($chosenKey, TAILOR_EXEC_STAGES)) {
+        return ['success' => false, 'error' => 'يرجى اختيار مرحلة تنفيذ صحيحة من القائمة.'];
+    }
+
+    if (isset(TAILOR_EXECUTION_CHOICES[$chosenKey])) {
+        $newStage = TAILOR_EXECUTION_CHOICES[$chosenKey]['stage'];
+        $newStatus = TAILOR_EXECUTION_CHOICES[$chosenKey]['status'];
+        $stageName = TAILOR_EXECUTION_CHOICES[$chosenKey]['label'];
+    } else {
+        $newStage = $chosenKey;
+        $newStatus = ($newStage === 'fitting') ? 'ready_for_fitting' : (($newStage === 'final_finishing') ? 'ready_for_delivery' : 'in_progress');
+        $stageName = TAILOR_EXEC_STAGES[$newStage] ?? $newStage;
+    }
+
+    $completedClause = ($newStatus === 'completed') ? ", completed_at = NOW()" : "";
+    $upd = $pdo->prepare("
+        UPDATE orders
+        SET execution_stage = ?,
+            status = ?,
+            updated_at = NOW()
+            {$completedClause}
+        WHERE id = ? AND tailor_id = ?
+    ");
+    $upd->execute([$newStage, $newStatus, $orderId, $tailorId]);
+
+    $actionTitle = 'تحديث مرحلة الخياطة إلى: ' . $stageName;
+    logOrderStatusChange(
+        $pdo,
+        $orderId,
+        $newStatus,
+        $order['status'],
+        $actionTitle,
+        $notes ?: 'تم تحديث مرحلة الإنجاز بنجاح من قبل الخياط.',
+        $userId
+    );
+
+    $stageMessages = [
+        'cutting'            => "بدأ الخياط مرحلة قص وتجهيز أقمشة فستانكِ للطلب رقم ({$order['order_number']}).",
+        'sewing'             => "طلبكِ رقم ({$order['order_number']}) الآن في مرحلة الخياطة الحرفية والتطريز والتجميع.",
+        'fitting'            => "فستانكِ جاهز الآن لجلسة التجربة والمعاينة (البروفة) لدى الخياط! يرجى التنسيق لحضور جلسة القياس والتجربة.",
+        'final_finishing'    => "فستانكِ للطلب رقم ({$order['order_number']}) الآن في مرحلة الكي والتشطيب واللمسات النهائية.",
+        'ready_for_delivery' => "اكتمل تفصيل فستانكِ للطلب رقم ({$order['order_number']}) بنجاح وهو جاهز الآن للتسليم النهائي والاستلام!",
+        'completed'          => "تم تسليم فستانكِ واكتمال طلبكِ رقم ({$order['order_number']}) بنجاح! نأمل أن ينال إعجابكِ."
+    ];
+    $msgText = $stageMessages[$chosenKey] ?? $stageMessages[$newStage] ?? ("تم تحديث مرحلة تفصيل طلبكِ رقم ({$order['order_number']}) إلى: " . $stageName);
+
+    notifyOrderParty(
+        $pdo,
+        $orderId,
+        'customer',
+        ($newStatus === 'ready_for_delivery' || $newStatus === 'completed') ? 'فستانكِ جاهز للتسليم النهائي!' : 'تحديث مرحلة تفصيل الفستان',
+        $msgText,
+        "modules/customer/order-tracking.php?id={$orderId}",
+        'order'
+    );
+
+    return ['success' => true, 'new_status' => $newStatus, 'new_stage' => $newStage, 'stage_label' => $stageName];
 }

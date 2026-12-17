@@ -84,7 +84,7 @@ require_once __DIR__ . '/includes/layout-start.php';
             </div>
 
             <div class="detail-panel-body">
-                <form method="POST" action="" id="changePasswordForm">
+                <form method="POST" action="" id="changePasswordForm"> <?= getCsrfField() ?>
                     <div style="margin-bottom: 1rem;">
                         <label style="font-size: 0.82rem; font-weight: 700; color: #1E293B; margin-bottom: 0.35rem; display: block;">
                             كلمة المرور الحالية <span style="color: #EF4444;">*</span>

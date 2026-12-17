@@ -10,10 +10,16 @@ require_once __DIR__ . '/../../../config/app.php';
 require_once __DIR__ . '/../../../config/database.php';
 require_once __DIR__ . '/../../../includes/auth.php';
 require_once __DIR__ . '/../../../includes/permissions.php';
+require_once __DIR__ . '/../../../includes/csrf.php';
+require_once __DIR__ . '/../../../includes/validation.php';
 require_once __DIR__ . '/../../../includes/tailor-helpers.php';
 
 // Strict Role Guard
 requireRole(ROLE_TAILOR);
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    requireValidCsrf();
+}
 
 $currentUser = getCurrentUser();
 $db = getDBConnection();
@@ -32,6 +38,7 @@ $pendingOrdersCount = 0;
 $upcomingAppointmentsCount = 0;
 $activeAlterationsCount = 0;
 $unreadNotificationsCount = 0;
+$unpaidShopFabricsCount = 0;
 
 try {
     $poStmt = $db->prepare("SELECT COUNT(*) FROM orders WHERE tailor_id = ? AND status = 'pending_tailor_review'");
@@ -49,6 +56,18 @@ try {
     ");
     $altStmt->execute([$tailorId]);
     $activeAlterationsCount = (int)$altStmt->fetchColumn();
+
+    $usfStmt = $db->prepare("
+        SELECT COUNT(*) FROM order_fabrics ofb
+        JOIN orders o ON ofb.order_id = o.id
+        WHERE o.tailor_id = ?
+          AND ofb.is_active = 1
+          AND ofb.shop_settlement_status = 'unpaid'
+          AND ofb.status NOT IN ('rejected_by_tailor', 'cancelled', 'replaced')
+          AND o.status NOT IN ('rejected', 'cancelled')
+    ");
+    $usfStmt->execute([$tailorId]);
+    $unpaidShopFabricsCount = (int)$usfStmt->fetchColumn();
 
     $notifStmt = $db->prepare("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0");
     $notifStmt->execute([$userId]);

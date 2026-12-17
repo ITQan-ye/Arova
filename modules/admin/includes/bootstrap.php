@@ -9,11 +9,17 @@ require_once __DIR__ . '/../../../config/app.php';
 require_once __DIR__ . '/../../../config/database.php';
 require_once __DIR__ . '/../../../includes/auth.php';
 require_once __DIR__ . '/../../../includes/permissions.php';
+require_once __DIR__ . '/../../../includes/csrf.php';
+require_once __DIR__ . '/../../../includes/validation.php';
 require_once __DIR__ . '/../../../includes/admin-helpers.php';
 require_once __DIR__ . '/../../../app/Services/SequenceService.php';
 
 // Strict Role Guard: Only Admins can access modules/admin/
 requireRole(ROLE_ADMIN);
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    requireValidCsrf();
+}
 
 $adminUser = getCurrentUser();
 $adminId = (int)($adminUser['id'] ?? 0);

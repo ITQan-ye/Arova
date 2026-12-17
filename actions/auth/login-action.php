@@ -38,7 +38,7 @@ $ipAddress       = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
 $_SESSION['old_login_identifier'] = $identifierInput;
 
 if (empty($identifierInput) || empty($password)) {
-    $_SESSION['auth_error'] = "يرجى إدخال الرقم التسلسلي أو رقم الجوال وكلمة المرور.";
+    $_SESSION['auth_error'] = "يرجى إدخال الرقم التسلسلي أو رقم الجوال أو البريد الإلكتروني وكلمة المرور.";
     header("Location: " . getBaseUrl('auth/login.php'));
     exit;
 }
@@ -46,23 +46,26 @@ if (empty($identifierInput) || empty($password)) {
 try {
     $pdo = getDBConnection();
 
-    // 3. Brute-Force Rate Limiting Check
-    if (isRateLimited($pdo, $identifierInput, $ipAddress)) {
-        $_SESSION['auth_error'] = "تم تجاوز الحد المسموح به لمحاولات الدخول الخاطئة (5 محاولات). تم إيقاف المحاولات مؤقتاً لمدة 15 دقيقة لحماية الحساب.";
-        header("Location: " . getBaseUrl('auth/login.php'));
-        exit;
-    }
+    // // 3. Brute-Force Rate Limiting Check
+    // if (isRateLimited($pdo, $identifierInput, $ipAddress)) {
+    //     $_SESSION['auth_error'] = "تم تجاوز الحد المسموح به لمحاولات الدخول الخاطئة (5 محاولات). تم إيقاف المحاولات مؤقتاً لمدة 15 دقيقة لحماية الحساب.";
+    //     header("Location: " . getBaseUrl('auth/login.php'));
+    //     exit;
+    // }
 
-    // 4. Lookup user by Serial Number (username) OR Phone Number
+    // 4. Lookup user by Serial Number (username), Phone Number, OR Email
     $normalizedPhone = normalizePhoneNumber($identifierInput);
 
     $stmt = $pdo->prepare("
         SELECT id, username, full_name, phone_number, email, password_hash, role, status, avatar 
         FROM users 
-        WHERE username = ? OR phone_number = ? OR phone_number = ?
+        WHERE username = ?
+           OR phone_number = ?
+           OR phone_number = ?
+           OR (email IS NOT NULL AND email != '' AND LOWER(email) = LOWER(?))
         LIMIT 1
     ");
-    $stmt->execute([$identifierInput, $identifierInput, $normalizedPhone]);
+    $stmt->execute([$identifierInput, $identifierInput, $normalizedPhone, $identifierInput]);
     $user = $stmt->fetch();
 
     // 5. Verify Password

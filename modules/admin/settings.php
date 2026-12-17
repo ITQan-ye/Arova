@@ -69,26 +69,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         try {
             $db->beginTransaction();
 
-            // Handle Hero Image Uploads
+            // Handle Hero Image Uploads with strict MIME & image validation
             $uploadMap = [
                 'hero_image' => 'hero_image_file',
                 'hero_slide2_image' => 'hero_slide2_image_file'
             ];
             foreach ($uploadMap as $settingKey => $fileKey) {
-                if (isset($_FILES[$fileKey]) && $_FILES[$fileKey]['error'] === UPLOAD_ERR_OK) {
-                    $f = $_FILES[$fileKey];
-                    $ext = strtolower(pathinfo($f['name'], PATHINFO_EXTENSION));
-                    if (in_array($ext, ['png', 'jpg', 'jpeg', 'webp'])) {
-                        $heroFileName = $settingKey . '_' . time() . '.' . $ext;
-                        $destDir = ROOT_PATH . '/uploads/hero/';
-                        $pubDir = ROOT_PATH . '/public/uploads/hero/';
-                        @mkdir($destDir, 0777, true);
-                        @mkdir($pubDir, 0777, true);
-                        if (move_uploaded_file($f['tmp_name'], $destDir . $heroFileName)) {
-                            @copy($destDir . $heroFileName, $pubDir . $heroFileName);
-                            $submitted[$settingKey] = $heroFileName;
-                        }
+                if (isset($_FILES[$fileKey]) && $_FILES[$fileKey]['error'] !== UPLOAD_ERR_NO_FILE) {
+                    $upRes = uploadValidatedImage($_FILES[$fileKey], 'hero', $settingKey, 5, true);
+                    if (!$upRes['success']) {
+                        throw new Exception($upRes['error']);
                     }
+                    $submitted[$settingKey] = $upRes['filename'];
                 }
             }
 
@@ -175,7 +167,7 @@ require_once __DIR__ . '/includes/layout-start.php';
     </div>
 </div>
 
-<form method="POST" action="settings.php" id="settingsForm" enctype="multipart/form-data">
+<form method="POST" action="settings.php" id="settingsForm" enctype="multipart/form-data"> <?= getCsrfField() ?>
     <input type="hidden" name="active_tab" id="activeTabInput" value="<?= htmlspecialchars($currentTab) ?>">
 
     <?php foreach ($groupMeta as $grpKey => $meta): 

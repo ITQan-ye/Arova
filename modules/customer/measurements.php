@@ -62,7 +62,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                         <a href="edit-measurements.php?id=<?= $p['id'] ?>" class="btn-icon-only" title="تعديل المقاسات">
                             <i class="fas fa-pencil"></i>
                         </a>
-                        <form method="POST" action="" onsubmit="return confirm('هل ترغبين بحذف هذا الملف؟');" style="display: inline;">
+                        <form method="POST" action="" onsubmit="return confirm('هل ترغبين بحذف هذا الملف؟');" style="display: inline;"> <?= getCsrfField() ?>
                             <input type="hidden" name="delete_id" value="<?= $p['id'] ?>">
                             <button type="submit" class="btn-icon-only" title="حذف" style="color: #EF4444; border-color: #FECACA;">
                                 <i class="fas fa-trash-can"></i>

@@ -65,12 +65,12 @@ $pageTitle = "تسجيل الدخول  — AROVA";
             <!-- Header -->
             <div class="auth-header">
                 <h1 class="auth-title">تسجيل الدخول </h1>
-                <p class="auth-subtitle">مرحباً بكِ مجدداً. أدخلي اسم المستخدم أو رقم الجوال للمتابعة.</p>
+                <p class="auth-subtitle">مرحباً بكِ مجدداً. أدخلي الرقم التسلسلي أو رقم الجوال أو البريد الإلكتروني للمتابعة.</p>
             </div>
 
             <!-- Registration Success Alert (Shows Serial Number Prominently) -->
             <?php if ($registrationSuccess || isset($_GET['registered'])): ?>
-                <div class="alert alert-success" role="alert" style="border-right: 4px solid var(--color-success);">
+                <div class="alert alert-success" role="alert" style="">
                     <i class="fa-solid fa-circle-check text-success" style="font-size: 1.25rem;"></i>
                     <div>
                         <strong>تم إنشاء حسابكِ بنجاح!</strong><br>
@@ -94,7 +94,7 @@ $pageTitle = "تسجيل الدخول  — AROVA";
             <?php if (!empty($error)): ?>
                 <div class="alert alert-danger" role="alert">
                     <i class="fa-solid fa-circle-exclamation text-danger" style="font-size: 1.25rem;"></i>
-                    <div><?= $error ?></div>
+                    <div><?= escapeHtml($error) ?></div>
                 </div>
             <?php endif; ?>
 
@@ -103,11 +103,11 @@ $pageTitle = "تسجيل الدخول  — AROVA";
                 <?= getCsrfField() ?>
                 <input type="hidden" name="return_url" value="<?= escapeHtml($_GET['return'] ?? '') ?>">
 
-                <!-- Identifier: Serial Number or Phone -->
+                <!-- Identifier: Serial Number, Phone, or Email -->
                 <div class="form-group">
-                    <label for="identifier" class="form-label">اسم المستخدم</label>
+                    <label for="identifier" class="form-label">الرقم التسلسلي / الجوال / البريد الإلكتروني</label>
                     <input type="text" id="identifier" name="identifier" class="form-input" 
-                           placeholder="اسم المستخدم" 
+                           placeholder="مثال: 2001 أو 777111222 أو email@avora.ye" 
                            value="<?= escapeHtml($prefilledSerial) ?>" 
                            dir="ltr" style="text-align: right;" required autofocus>
                 </div>

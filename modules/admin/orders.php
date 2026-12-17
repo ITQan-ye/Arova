@@ -41,7 +41,7 @@ $sql = "
     JOIN customers c ON o.customer_id = c.id
     JOIN users u_cust ON c.user_id = u_cust.id
     LEFT JOIN tailors t ON o.tailor_id = t.id
-    LEFT JOIN order_fabrics ofb ON o.id = ofb.order_id
+    LEFT JOIN order_fabrics ofb ON o.id = ofb.order_id AND ofb.is_active = 1
     LEFT JOIN fabric_shops fs ON ofb.shop_id = fs.id
     WHERE 1=1
 ";
@@ -221,7 +221,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                                         <i class="fas fa-eye"></i>
                                     </a>
                                     <!-- Delete Order Button -->
-                                    <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف الطلب نهائياً مع كافة سجلاته وملحقاته؟');">
+                                    <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف الطلب نهائياً مع كافة سجلاته وملحقاته؟');"> <?= getCsrfField() ?>
                                         <input type="hidden" name="action" value="delete_order">
                                         <input type="hidden" name="order_id" value="<?= $o['id'] ?>">
                                         <button type="submit" class="btn-icon-only" style="width: 28px; height: 28px; font-size: 0.75rem; color: #DC2626;" title="حذف نهائي">
@@ -278,7 +278,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                     <a href="order-details.php?id=<?= $o['id'] ?>" class="btn-icon-only" style="width: auto; padding: 0.3rem 0.75rem; font-size: 0.75rem;">
                         <i class="fas fa-eye"></i> التفاصيل
                     </a>
-                    <form method="POST" action="" onsubmit="return confirm('تأكيد حذف الطلب نهائياً؟');">
+                    <form method="POST" action="" onsubmit="return confirm('تأكيد حذف الطلب نهائياً؟');"> <?= getCsrfField() ?>
                         <input type="hidden" name="action" value="delete_order">
                         <input type="hidden" name="order_id" value="<?= $o['id'] ?>">
                         <button type="submit" class="btn-icon-only" style="width: 28px; height: 28px; font-size: 0.75rem; color: #DC2626;" title="حذف نهائي">

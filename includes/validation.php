@@ -4,6 +4,7 @@
  */
 
 defined('AROVA_ACCESS') or define('AROVA_ACCESS', true);
+require_once __DIR__ . '/upload-helper.php';
 
 /**
  * Strips whitespace, removes null bytes and trims string

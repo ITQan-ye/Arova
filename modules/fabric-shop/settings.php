@@ -149,186 +149,221 @@ require_once __DIR__ . '/includes/layout-start.php';
 
 <div class="two-col-layout">
     
-    <!-- Right Main Column: Settings Form -->
+    <!-- Main Column: Operational Settings Form -->
     <div class="two-col-main">
-        <form method="POST" action="" id="shopSettingsForm">
+        <form method="POST" action="settings.php" id="shopSettingsForm"> <?= getCsrfField() ?>
             
-            <!-- Group 1: Operations -->
-            <div class="detail-panel" style="margin-bottom: 1.5rem;">
-                <div class="detail-panel-header">
-                    <div class="detail-panel-title">
-                        <i class="fas fa-sliders" style="color: #059669;"></i>
+            <!-- 1. Operations & Supply Panel -->
+            <div class="detail-panel" style="margin-bottom: 1.25rem;">
+                <div class="detail-panel-header" style="background: #FAFAFA;">
+                    <h3 class="detail-panel-title">
+                        <i class="fas fa-sliders" style="color: var(--color-primary);"></i>
                         <span>إعدادات التوريد والعمليات</span>
-                    </div>
+                    </h3>
                 </div>
-                <div class="detail-panel-body" style="padding: 1.25rem;">
-                    <?php foreach ($currentSettings as $key => $conf): ?>
-                        <?php if ($conf['group'] !== 'operations') continue; ?>
-                        
-                        <div style="display: flex; justify-content: space-between; align-items: flex-start; padding: 1rem 0; border-bottom: 1px solid var(--color-border); gap: 1.5rem;">
-                            <div style="flex: 1;">
-                                <label for="setting_<?= $key ?>" style="display: block; font-weight: 700; font-size: 0.9rem; color: #1E293B; margin-bottom: 0.25rem;">
+                <div class="detail-panel-body" style="padding: 1.15rem;">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.15rem;">
+                        <?php foreach ($currentSettings as $k => $conf):
+                            if ($conf['group'] !== 'operations') continue;
+                        ?>
+                            <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 0.85rem; display: flex; flex-direction: column; gap: 0.35rem;">
+                                <label for="setting_<?= htmlspecialchars($k) ?>" class="form-label" style="font-weight: 700; color: #1E293B; margin-bottom: 0;">
                                     <?= htmlspecialchars($conf['label']) ?>
                                 </label>
-                                <p style="margin: 0; font-size: 0.8rem; color: #64748B; line-height: 1.5;">
-                                    <?= htmlspecialchars($conf['desc']) ?>
-                                </p>
-                            </div>
-                            
-                            <div style="min-width: 180px; text-align: left;">
+
                                 <?php if ($conf['type'] === 'boolean'): ?>
-                                    <label class="switch" style="position: relative; display: inline-block; width: 44px; height: 24px;">
-                                        <input type="checkbox" name="shop_settings[<?= $key ?>]" value="1" <?= $conf['value'] == '1' ? 'checked' : '' ?> style="opacity: 0; width: 0; height: 0;">
-                                        <span class="slider round" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #CBD5E1; transition: .3s; border-radius: 24px;"></span>
-                                    </label>
+                                    <select name="shop_settings[<?= htmlspecialchars($k) ?>]" id="setting_<?= htmlspecialchars($k) ?>" class="form-control">
+                                        <option value="1" <?= $conf['value'] == '1' ? 'selected' : '' ?>>مفعّل / نعم</option>
+                                        <option value="0" <?= $conf['value'] == '0' ? 'selected' : '' ?>>معطل / لا</option>
+                                    </select>
                                 <?php elseif ($conf['type'] === 'select'): ?>
-                                    <select name="shop_settings[<?= $key ?>]" id="setting_<?= $key ?>" class="form-control" style="font-size: 0.85rem; padding: 0.4rem 0.6rem;">
+                                    <select name="shop_settings[<?= htmlspecialchars($k) ?>]" id="setting_<?= htmlspecialchars($k) ?>" class="form-control">
                                         <?php foreach ($conf['options'] as $optVal => $optLabel): ?>
-                                            <option value="<?= $optVal ?>" <?= (string)$conf['value'] === (string)$optVal ? 'selected' : '' ?>><?= $optLabel ?></option>
+                                            <option value="<?= htmlspecialchars($optVal) ?>" <?= (string)$conf['value'] === (string)$optVal ? 'selected' : '' ?>>
+                                                <?= htmlspecialchars($optLabel) ?>
+                                            </option>
                                         <?php endforeach; ?>
                                     </select>
                                 <?php elseif ($conf['type'] === 'number'): ?>
-                                    <div style="display: flex; align-items: center; gap: 0.5rem; justify-content: flex-end;">
-                                        <input type="number" step="<?= $conf['step'] ?? '1' ?>" name="shop_settings[<?= $key ?>]" id="setting_<?= $key ?>" value="<?= htmlspecialchars($conf['value']) ?>" class="form-control" style="width: 90px; text-align: center; font-weight: 700;">
-                                        <span style="font-size: 0.8rem; color: #64748B;"><?= htmlspecialchars($conf['unit'] ?? '') ?></span>
+                                    <div style="position: relative;">
+                                        <input type="number" step="<?= htmlspecialchars($conf['step'] ?? '0.5') ?>" min="0.5" max="100" name="shop_settings[<?= htmlspecialchars($k) ?>]" id="setting_<?= htmlspecialchars($k) ?>" class="form-control" value="<?= htmlspecialchars($conf['value']) ?>" style="padding-left: 3rem;">
+                                        <span style="position: absolute; left: 0.65rem; top: 50%; transform: translateY(-50%); font-weight: 600; color: #64748B; font-size: 0.78rem;"><?= htmlspecialchars($conf['unit'] ?? '') ?></span>
                                     </div>
                                 <?php endif; ?>
+
+                                <span style="font-size: 0.73rem; color: #64748B; line-height: 1.4;">
+                                    <?= htmlspecialchars($conf['desc']) ?>
+                                </span>
                             </div>
-                        </div>
-                    <?php endforeach; ?>
+                        <?php endforeach; ?>
+                    </div>
                 </div>
             </div>
 
-            <!-- Group 2: Inventory Rules -->
-            <div class="detail-panel" style="margin-bottom: 1.5rem;">
-                <div class="detail-panel-header">
-                    <div class="detail-panel-title">
-                        <i class="fas fa-boxes-stacked" style="color: #059669;"></i>
+            <!-- 2. Inventory & Stock Rules Panel -->
+            <div class="detail-panel" style="margin-bottom: 1.25rem;">
+                <div class="detail-panel-header" style="background: #FAFAFA;">
+                    <h3 class="detail-panel-title">
+                        <i class="fas fa-boxes-stacked" style="color: #0284C7;"></i>
                         <span>إعدادات المخزون والتنبيهات الحرجة</span>
-                    </div>
+                    </h3>
                 </div>
-                <div class="detail-panel-body" style="padding: 1.25rem;">
-                    <?php foreach ($currentSettings as $key => $conf): ?>
-                        <?php if ($conf['group'] !== 'inventory') continue; ?>
-                        
-                        <div style="display: flex; justify-content: space-between; align-items: flex-start; padding: 1rem 0; border-bottom: 1px solid var(--color-border); gap: 1.5rem;">
-                            <div style="flex: 1;">
-                                <label for="setting_<?= $key ?>" style="display: block; font-weight: 700; font-size: 0.9rem; color: #1E293B; margin-bottom: 0.25rem;">
+                <div class="detail-panel-body" style="padding: 1.15rem;">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.15rem;">
+                        <?php foreach ($currentSettings as $k => $conf):
+                            if ($conf['group'] !== 'inventory') continue;
+                        ?>
+                            <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 0.85rem; display: flex; flex-direction: column; gap: 0.35rem;">
+                                <label for="setting_<?= htmlspecialchars($k) ?>" class="form-label" style="font-weight: 700; color: #1E293B; margin-bottom: 0;">
                                     <?= htmlspecialchars($conf['label']) ?>
                                 </label>
-                                <p style="margin: 0; font-size: 0.8rem; color: #64748B; line-height: 1.5;">
-                                    <?= htmlspecialchars($conf['desc']) ?>
-                                </p>
-                            </div>
-                            
-                            <div style="min-width: 180px; text-align: left;">
+
                                 <?php if ($conf['type'] === 'boolean'): ?>
-                                    <label class="switch" style="position: relative; display: inline-block; width: 44px; height: 24px;">
-                                        <input type="checkbox" name="shop_settings[<?= $key ?>]" value="1" <?= $conf['value'] == '1' ? 'checked' : '' ?> style="opacity: 0; width: 0; height: 0;">
-                                        <span class="slider round" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #CBD5E1; transition: .3s; border-radius: 24px;"></span>
-                                    </label>
+                                    <select name="shop_settings[<?= htmlspecialchars($k) ?>]" id="setting_<?= htmlspecialchars($k) ?>" class="form-control">
+                                        <option value="1" <?= $conf['value'] == '1' ? 'selected' : '' ?>>مفعّل / نعم</option>
+                                        <option value="0" <?= $conf['value'] == '0' ? 'selected' : '' ?>>معطل / لا</option>
+                                    </select>
                                 <?php elseif ($conf['type'] === 'number'): ?>
-                                    <div style="display: flex; align-items: center; gap: 0.5rem; justify-content: flex-end;">
-                                        <input type="number" step="<?= $conf['step'] ?? '1' ?>" name="shop_settings[<?= $key ?>]" id="setting_<?= $key ?>" value="<?= htmlspecialchars($conf['value']) ?>" class="form-control" style="width: 90px; text-align: center; font-weight: 700;">
-                                        <span style="font-size: 0.8rem; color: #64748B;"><?= htmlspecialchars($conf['unit'] ?? '') ?></span>
+                                    <div style="position: relative;">
+                                        <input type="number" step="<?= htmlspecialchars($conf['step'] ?? '1') ?>" min="1" max="500" name="shop_settings[<?= htmlspecialchars($k) ?>]" id="setting_<?= htmlspecialchars($k) ?>" class="form-control" value="<?= htmlspecialchars($conf['value']) ?>" style="padding-left: 3rem;">
+                                        <span style="position: absolute; left: 0.65rem; top: 50%; transform: translateY(-50%); font-weight: 600; color: #64748B; font-size: 0.78rem;"><?= htmlspecialchars($conf['unit'] ?? '') ?></span>
                                     </div>
                                 <?php endif; ?>
-                            </div>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
-            </div>
 
-            <!-- Group 3: Notifications -->
-            <div class="detail-panel" style="margin-bottom: 1.5rem;">
-                <div class="detail-panel-header">
-                    <div class="detail-panel-title">
-                        <i class="fas fa-bell" style="color: #059669;"></i>
-                        <span>تنبيهات النظام والتوريد</span>
+                                <span style="font-size: 0.73rem; color: #64748B; line-height: 1.4;">
+                                    <?= htmlspecialchars($conf['desc']) ?>
+                                </span>
+                            </div>
+                        <?php endforeach; ?>
                     </div>
                 </div>
-                <div class="detail-panel-body" style="padding: 1.25rem;">
-                    <?php foreach ($currentSettings as $key => $conf): ?>
-                        <?php if ($conf['group'] !== 'notifications') continue; ?>
-                        
-                        <div style="display: flex; justify-content: space-between; align-items: flex-start; padding: 1rem 0; border-bottom: 1px solid var(--color-border); gap: 1.5rem;">
-                            <div style="flex: 1;">
-                                <label for="setting_<?= $key ?>" style="display: block; font-weight: 700; font-size: 0.9rem; color: #1E293B; margin-bottom: 0.25rem;">
+            </div>
+
+            <!-- 3. Notifications & Communication Preferences -->
+            <div class="detail-panel" style="margin-bottom: 1.25rem;">
+                <div class="detail-panel-header" style="background: #FAFAFA;">
+                    <h3 class="detail-panel-title">
+                        <i class="fas fa-bell" style="color: #D97706;"></i>
+                        <span>تنبيهات النظام والتوريد</span>
+                    </h3>
+                </div>
+                <div class="detail-panel-body" style="padding: 1.15rem;">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.15rem;">
+                        <?php foreach ($currentSettings as $k => $conf):
+                            if ($conf['group'] !== 'notifications') continue;
+                        ?>
+                            <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 0.85rem; display: flex; flex-direction: column; gap: 0.35rem;">
+                                <label for="setting_<?= htmlspecialchars($k) ?>" class="form-label" style="font-weight: 700; color: #1E293B; margin-bottom: 0;">
                                     <?= htmlspecialchars($conf['label']) ?>
                                 </label>
-                                <p style="margin: 0; font-size: 0.8rem; color: #64748B; line-height: 1.5;">
+
+                                <select name="shop_settings[<?= htmlspecialchars($k) ?>]" id="setting_<?= htmlspecialchars($k) ?>" class="form-control">
+                                    <option value="1" <?= $conf['value'] == '1' ? 'selected' : '' ?>>مفعّل / إرسال تنبيه</option>
+                                    <option value="0" <?= $conf['value'] == '0' ? 'selected' : '' ?>>معطل / عدم الإرسال</option>
+                                </select>
+
+                                <span style="font-size: 0.73rem; color: #64748B; line-height: 1.4;">
                                     <?= htmlspecialchars($conf['desc']) ?>
-                                </p>
+                                </span>
                             </div>
-                            
-                            <div style="min-width: 180px; text-align: left;">
-                                <label class="switch" style="position: relative; display: inline-block; width: 44px; height: 24px;">
-                                    <input type="checkbox" name="shop_settings[<?= $key ?>]" value="1" <?= $conf['value'] == '1' ? 'checked' : '' ?> style="opacity: 0; width: 0; height: 0;">
-                                    <span class="slider round" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #CBD5E1; transition: .3s; border-radius: 24px;"></span>
-                                </label>
-                            </div>
-                        </div>
-                    <?php endforeach; ?>
+                        <?php endforeach; ?>
+                    </div>
                 </div>
             </div>
 
-            <!-- Bottom Action Buttons -->
-            <div style="display: flex; gap: 0.75rem; justify-content: flex-end; padding: 1.25rem 0;">
-                <button type="button" class="btn btn-secondary btn-discard" data-discard="true">
-                    <i class="fas fa-arrow-rotate-left"></i> إلغاء التغييرات
+            <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1rem; margin-bottom: 2rem;">
+                <button type="button" class="btn-icon-only btn-discard" data-discard="true" data-message="هل تريد التراجع عن تعديل إعدادات المتجر؟ سيتم إلغاء التغييرات والعودة للقيم المحفوظة." style="width: auto; padding: 0.65rem 1.25rem; font-weight: 700; font-size: 0.85rem; background: #FFFFFF; border: 1px solid #CBD5E1; color: #475569;" title="تراجع عن التعديل">
+                    <i class="fas fa-arrow-rotate-left" style="color: #D97706;"></i>
+                    <span>تراجع وإلغاء</span>
                 </button>
-                <button type="submit" class="btn btn-success" style="background-color: #059669; border-color: #059669; color: #FFF;">
-                    <i class="fas fa-save"></i> حفظ وتطبيق الإعدادات
+                <button type="submit" class="btn-icon-only btn-primary" style="width: auto; padding: 0.65rem 1.75rem; font-weight: 700; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 0.5rem;">
+                    <i class="fas fa-check"></i>
+                    <span>حفظ وتطبيق إعدادات المتجر</span>
                 </button>
             </div>
 
         </form>
     </div>
 
-    <!-- Left Side Column: Help & Information -->
+    <!-- Side Column: Status & Direct Actions -->
     <div class="two-col-side">
-        <div class="detail-panel" style="margin-bottom: 1rem;">
+
+        <!-- Save Action Box -->
+        <div class="detail-panel">
             <div class="detail-panel-header">
-                <div class="detail-panel-title">
-                    <i class="fas fa-circle-info" style="color: #059669;"></i>
-                    <span>إرشادات التوريد</span>
-                </div>
+                <h4 class="detail-panel-title">
+                    <i class="fas fa-sliders" style="color: var(--color-primary);"></i>
+                    <span>تطبيق الإعدادات</span>
+                </h4>
             </div>
-            <div class="detail-panel-body" style="padding: 1.25rem; font-size: 0.85rem; color: #475569; line-height: 1.6;">
-                <p>تساعدك هذه الإعدادات في تنظيم استلام طلبات قص الأقمشة والتنسيق مع الخياطين ومندوبي التوصيل بسلاسة وبما يلائم طاقتك التشغيلية.</p>
-                <div style="background-color: #F8FAFC; border-radius: 6px; padding: 0.75rem; margin-top: 0.75rem; border: 1px solid var(--color-border);">
-                    <strong style="color: #1E293B; display: block; margin-bottom: 0.25rem;"><i class="fas fa-triangle-exclamation" style="color: #D97706;"></i> وضع الإجازة:</strong>
-                    عند تفعيله، لن تظهر أقمشتك كخيارات متاحة للاختيار عند تقديم طلبات تفصيل جديدة لحين إلغائه.
+            <div class="detail-panel-body" style="padding: 0.85rem; display: flex; flex-direction: column; gap: 0.65rem;">
+                <p style="margin: 0; font-size: 0.78rem; color: #64748B; line-height: 1.5;">
+                    تسري الإعدادات فور حفظها وتنعكس على طلبات التوريد وتوافر الأقمشة للخياطين والعميلات.
+                </p>
+                <button type="button" onclick="document.getElementById('shopSettingsForm').submit();" class="btn-icon-only btn-primary" style="width: 100%; padding: 0.6rem 1rem; font-weight: 700; display: inline-flex; justify-content: center; align-items: center; gap: 0.5rem;">
+                    <i class="fas fa-check"></i>
+                    <span>حفظ التعديلات الآن</span>
+                </button>
+                <button type="button" class="btn-icon-only btn-discard" data-discard="true" data-message="هل تريد التراجع عن تعديل إعدادات المتجر؟ سيتم إلغاء التغييرات والعودة للقيم المحفوظة." style="width: 100%; padding: 0.55rem 1rem; font-weight: 700; display: inline-flex; justify-content: center; align-items: center; gap: 0.5rem; background: #FFFFFF; border: 1px solid #CBD5E1; color: #475569;" title="تراجع عن التعديل">
+                    <i class="fas fa-arrow-rotate-left" style="color: #D97706;"></i>
+                    <span>تراجع عن التعديل</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Quick Links -->
+        <div class="detail-panel">
+            <div class="detail-panel-header">
+                <h4 class="detail-panel-title">
+                    <i class="fas fa-link" style="color: #0284C7;"></i>
+                    <span>روابط ومساعدات ذات صلة</span>
+                </h4>
+            </div>
+            <div class="detail-panel-body" style="padding: 0.65rem; display: flex; flex-direction: column; gap: 0.35rem;">
+                <a href="inventory.php" class="nav-item" style="padding: 0.45rem 0.65rem; font-size: 0.78rem; border-radius: 4px; color: #334155;">
+                    <i class="fas fa-boxes-stacked" style="color: var(--color-primary); width: 16px;"></i>
+                    <span>جرد المخزون وتحديث الأمتار</span>
+                </a>
+                <a href="orders.php" class="nav-item" style="padding: 0.45rem 0.65rem; font-size: 0.78rem; border-radius: 4px; color: #334155;">
+                    <i class="fas fa-truck-ramp-box" style="color: #059669; width: 16px;"></i>
+                    <span>طلبات التوريد الواردة</span>
+                </a>
+                <a href="profile.php" class="nav-item" style="padding: 0.45rem 0.65rem; font-size: 0.78rem; border-radius: 4px; color: #334155;">
+                    <i class="fas fa-store" style="color: #D97706; width: 16px;"></i>
+                    <span>الملف التعريفي للمتجر</span>
+                </a>
+            </div>
+        </div>
+
+        <!-- Operating State Card -->
+        <div class="detail-panel">
+            <div class="detail-panel-header">
+                <h4 class="detail-panel-title">
+                    <i class="fas fa-circle-info" style="color: #10B981;"></i>
+                    <span>حالة المتجر الحالية</span>
+                </h4>
+            </div>
+            <div class="detail-panel-body" style="font-size: 0.76rem; color: #475569; display: flex; flex-direction: column; gap: 0.45rem; padding: 0.85rem;">
+                <div style="display: flex; justify-content: space-between;">
+                    <span>وضع العمل:</span>
+                    <strong style="color: <?= ($currentSettings['vacation_mode']['value'] ?? '0') == '1' ? '#DC2626' : '#059669' ?>;">
+                        <?= ($currentSettings['vacation_mode']['value'] ?? '0') == '1' ? 'إجازة مؤقتة (مغلق للطلبات)' : 'نشط ويستقبل طلبات' ?>
+                    </strong>
+                </div>
+                <div style="display: flex; justify-content: space-between;">
+                    <span>مهلة التجهيز:</span>
+                    <strong style="color: #1E293B;"><?= htmlspecialchars($currentSettings['lead_time_hours']['value'] ?? '24') ?> ساعة</strong>
+                </div>
+                <div style="display: flex; justify-content: space-between;">
+                    <span>أقل كمية طلب:</span>
+                    <strong style="color: #6B21A8;"><?= htmlspecialchars($currentSettings['min_order_meters']['value'] ?? '1.0') ?> متر</strong>
                 </div>
             </div>
         </div>
+
     </div>
 
 </div>
-
-<style>
-/* iOS-style toggle switch */
-.switch input:checked + .slider {
-    background-color: #059669 !important;
-}
-.switch input:focus + .slider {
-    box-shadow: 0 0 1px #059669;
-}
-.switch input:checked + .slider:before {
-    transform: translateX(20px);
-}
-.slider:before {
-    position: absolute;
-    content: "";
-    height: 18px;
-    width: 18px;
-    left: 3px;
-    bottom: 3px;
-    background-color: white;
-    transition: .3s;
-    border-radius: 50%;
-}
-</style>
 
 <?php require_once __DIR__ . '/includes/layout-end.php'; ?>
 

@@ -16,7 +16,12 @@ if ($orderId <= 0 || $fabricId <= 0) {
 }
 
 // Fetch Order
-$orderStmt = $db->prepare("SELECT o.*, t.shop_name AS tailor_name FROM orders o JOIN tailors t ON o.tailor_id = t.id WHERE o.id = ? AND o.customer_id = ?");
+$orderStmt = $db->prepare("
+    SELECT o.*, t.shop_name AS tailor_name, t.user_id AS tailor_user_id
+    FROM orders o
+    JOIN tailors t ON o.tailor_id = t.id
+    WHERE o.id = ? AND o.customer_id = ?
+");
 $orderStmt->execute([$orderId, $customerId]);
 $order = $orderStmt->fetch(PDO::FETCH_ASSOC);
 
@@ -54,54 +59,100 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $unitPrice = (float)$fabric['price_per_meter'];
             $totalPrice = $unitPrice * $meters;
 
-            // Check if already ordered fabric for this order
-            $db->prepare("DELETE FROM order_fabrics WHERE order_id = ?")->execute([$orderId]);
+            // Archive existing active or rejected fabric record instead of deleting it (preserves replacement history)
+            $prevFabric = getActiveOrderFabric($db, $orderId);
+            $prevOfId = $prevFabric ? (int)$prevFabric['id'] : null;
+            $isReplacement = ($prevFabric !== null);
 
-            // Insert into order_fabrics
+            if ($prevFabric) {
+                $archiveStatus = ($prevFabric['status'] === 'rejected_by_tailor') ? 'rejected_by_tailor' : 'replaced';
+                $db->prepare("
+                    UPDATE order_fabrics
+                    SET is_active = 0,
+                        status = ?,
+                        shop_settlement_status = 'not_required',
+                        updated_at = NOW()
+                    WHERE order_id = ? AND is_active = 1
+                ")->execute([$archiveStatus, $orderId]);
+
+                if ($prevFabric['status'] !== 'rejected_by_tailor') {
+                    logFabricOrderStatusChange(
+                        $db,
+                        $prevOfId,
+                        $prevFabric['status'],
+                        'replaced',
+                        'تم استبدال هذا القماش باختيار قماش جديد من قبل العميلة',
+                        (int)$currentUser['id']
+                    );
+                }
+            }
+
+            // Insert new active order_fabrics row with unified initial status
             $ins = $db->prepare("
                 INSERT INTO order_fabrics (
-                    order_id, fabric_id, shop_id, meters_ordered, unit_price, total_price, status, created_at, updated_at
+                    order_id, fabric_id, shop_id, meters_ordered, unit_price, total_price, status, is_active, previous_order_fabric_id, created_at, updated_at
                 ) VALUES (
-                    ?, ?, ?, ?, ?, ?, 'order_placed', NOW(), NOW()
+                    ?, ?, ?, ?, ?, ?, 'awaiting_shop_review', 1, ?, NOW(), NOW()
                 )
             ");
             $ins->execute([
-                $orderId, $fabricId, $fabric['shop_id'], $meters, $unitPrice, $totalPrice
+                $orderId, $fabricId, $fabric['shop_id'], $meters, $unitPrice, $totalPrice, $prevOfId
             ]);
             $orderFabricId = (int)$db->lastInsertId();
 
-            // Record status history for fabric order
-            $db->prepare("
-                INSERT INTO fabric_order_status_history (
-                    order_fabric_id, old_status, new_status, notes, changed_by, created_at
-                ) VALUES (
-                    ?, NULL, 'order_placed', 'تم اختيار القماش من المنصة وطلب شرائه للطلب', ?, NOW()
-                )
-            ")->execute([$orderFabricId, $currentUser['id']]);
+            // Record status history for new fabric order
+            $fabHistNote = $isReplacement
+                ? "تم اختيار قماش بديل ({$fabric['name']}) من متجر ({$fabric['shop_name']}) بعد سجل القماش السابق #{$prevOfId}"
+                : 'تم اختيار القماش من المنصة وطلب شرائه للطلب';
+            logFabricOrderStatusChange(
+                $db,
+                $orderFabricId,
+                null,
+                'awaiting_shop_review',
+                $fabHistNote,
+                (int)$currentUser['id']
+            );
 
-            // Update order fabric_source
-            $db->prepare("UPDATE orders SET fabric_source = 'shop_purchase', updated_at = NOW() WHERE id = ?")->execute([$orderId]);
+            // Update order fabric_source and ensure status awaits new fabric if previously rejected/approved
+            $nextOrdStatus = in_array($order['status'], ['approved', 'awaiting_fabric', 'ready_to_start'], true) ? 'awaiting_fabric' : $order['status'];
+            $db->prepare("UPDATE orders SET fabric_source = 'shop_purchase', status = ?, execution_stage = 'none', updated_at = NOW() WHERE id = ?")
+               ->execute([$nextOrdStatus, $orderId]);
 
             // Log order status history
+            $histTitle = $isReplacement ? 'اختيار قماش بديل للطلب' : 'اختيار وشراء القماش';
+            $histNote = ($isReplacement ? "تم استبدال القماش السابق واختيار قماش بديل: " : "تم اختيار القماش ")
+                . "({$fabric['name']}) بكمية ({$meters} متر) بإجمالي (" . formatPrice($totalPrice) . ") من متجر ({$fabric['shop_name']})";
             logOrderStatusHistory(
                 $db,
                 $orderId,
                 $order['status'],
-                $order['status'],
-                'اختيار وشراء القماش',
-                "تم اختيار القماش ({$fabric['name']}) بكمية ({$meters} متر) بإجمالي ({$totalPrice} ر.س) من متجر ({$fabric['shop_name']})",
-                $currentUser['id']
+                $nextOrdStatus,
+                $histTitle,
+                $histNote,
+                (int)$currentUser['id']
             );
 
             // Notify Fabric Shop
             if (!empty($fabric['shop_user_id'])) {
                 createNotification(
                     $db,
-                    $fabric['shop_user_id'],
-                    'طلب توريد قماش جديد',
+                    (int)$fabric['shop_user_id'],
+                    $isReplacement ? 'طلب قماش بديل جديد' : 'طلب توريد قماش جديد',
                     "تم طلب شراء {$meters} متر من قماش ({$fabric['name']}) لصالح الطلب {$order['order_number']}.",
-                    "modules/fabric-shop/orders.php",
+                    "modules/fabric-shop/order-details.php?id={$orderFabricId}",
                     'fabric_order'
+                );
+            }
+
+            // Notify Tailor if this is a replacement or active order
+            if (!empty($order['tailor_user_id'])) {
+                createNotification(
+                    $db,
+                    (int)$order['tailor_user_id'],
+                    $isReplacement ? 'اختارت العميلة قماشاً بديلاً' : 'تم اختيار قماش للطلب',
+                    "اختارت العميلة قماش ({$fabric['name']}) من متجر ({$fabric['shop_name']}) للطلب رقم ({$order['order_number']}). سيتم إشعاركِ عند شحن المتجر للقماش لتأكيد استلامه.",
+                    "modules/tailor/order-details.php?id={$orderId}",
+                    'order'
                 );
             }
 
@@ -170,7 +221,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                     </div>
                 </div>
 
-                <form method="POST" action="" id="selectFabricForm">
+                <form method="POST" action="" id="selectFabricForm"> <?= getCsrfField() ?>
                     <div class="form-grid-2" style="margin-bottom: 1rem;">
                         <div>
                             <label style="font-size: 0.82rem; font-weight: 700; color: #1E293B; margin-bottom: 0.35rem; display: block;">

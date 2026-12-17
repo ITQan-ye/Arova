@@ -267,7 +267,7 @@ require_once __DIR__ . '/includes/layout-start.php';
             </div>
 
             <div class="detail-panel-body" style="padding: 1.25rem;">
-                <form method="POST" action="" id="editMeasurementsForm">
+                <form method="POST" action="" id="editMeasurementsForm"> <?= getCsrfField() ?>
                     
                     <div style="margin-bottom: 1.25rem;">
                         <label style="font-size: 0.85rem; font-weight: 700; color: #1E293B; margin-bottom: 0.35rem; display: block;">

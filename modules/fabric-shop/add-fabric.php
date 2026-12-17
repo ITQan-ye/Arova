@@ -23,27 +23,20 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $errors[] = 'يرجى إدخال اسم واضح للقماش والخامة.';
     }
     if ($pricePerMeter <= 0) {
-        $errors[] = 'يرجى تحديد سعر المتر بالريال اليمني بشكل صحيح.';
+        $errors[] = 'يرجى تحديد سعر المتر بشكل صحيح.';
     }
     if ($availableMeters < 0) {
         $errors[] = 'يرجى تحديد رصيد الأمتار المتوفرة بالمخزون.';
     }
 
-    // Handle Image Upload
+    // Handle Image Upload (MIME + getimagesize verified)
     $imagePath = null;
-    if (isset($_FILES['image']) && $_FILES['image']['error'] === UPLOAD_ERR_OK) {
-        $ext = strtolower(pathinfo($_FILES['image']['name'], PATHINFO_EXTENSION));
-        if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp'])) {
-            $uploadDir = __DIR__ . '/../../uploads/fabrics/';
-            if (!is_dir($uploadDir)) {
-                mkdir($uploadDir, 0777, true);
-            }
-            $filename = 'fab_' . time() . '_' . rand(100, 999) . '.' . $ext;
-            if (move_uploaded_file($_FILES['image']['tmp_name'], $uploadDir . $filename)) {
-                $imagePath = $filename;
-            }
+    if (isset($_FILES['image']) && $_FILES['image']['error'] !== UPLOAD_ERR_NO_FILE) {
+        $upRes = uploadValidatedImage($_FILES['image'], 'fabrics', 'fab', 5, true);
+        if ($upRes['success']) {
+            $imagePath = $upRes['filename'];
         } else {
-            $errors[] = 'صيغة الصورة غير مدعومة. الصيغ المسموحة: JPG, PNG, WEBP.';
+            $errors[] = $upRes['error'];
         }
     }
 
@@ -108,7 +101,7 @@ require_once __DIR__ . '/includes/layout-start.php';
     </div>
 <?php endif; ?>
 
-<form method="POST" action="" enctype="multipart/form-data" id="addFabricForm">
+<form method="POST" action="" enctype="multipart/form-data" id="addFabricForm"> <?= getCsrfField() ?>
     <div class="two-col-layout">
         
         <!-- Main Column: Fabric Data -->
@@ -131,7 +124,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                         </div>
                         <div>
                             <label class="form-label" style="font-weight: 700; color: #1E293B;">التصنيف</label>
-                            <select name="category_id" class="form-control">
+                            <select name="category_id" class="form-control searchable-select">
                                 <option value="">-- اختر التصنيف --</option>
                                 <?php foreach ($categories as $cat): ?>
                                     <option value="<?= $cat['id'] ?>" <?= ((int)($_POST['category_id'] ?? 0)) === (int)$cat['id'] ? 'selected' : '' ?>>
@@ -153,7 +146,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                         </div>
                         <div>
                             <label class="form-label" style="font-weight: 700; color: #1E293B;">
-                                سعر المتر (ر.ي) <span style="color: #DC2626;">*</span>
+                                سعر المتر (<?= htmlspecialchars(appCurrency()) ?>) <span style="color: #DC2626;">*</span>
                             </label>
                             <input type="number" step="0.01" min="1" name="price_per_meter" class="form-control" placeholder="مثال: 4500" value="<?= htmlspecialchars($_POST['price_per_meter'] ?? '') ?>" required>
                         </div>
@@ -176,7 +169,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                         <a href="fabrics.php" class="btn btn-outline-secondary btn-discard" data-discard="true">
                             <i class="fas fa-arrow-rotate-left"></i> إلغاء والتراجع
                         </a>
-                        <button type="submit" class="btn btn-primary" style="padding: 0.55rem 1.75rem; font-weight: 700; background: #059669; border-color: #059669;">
+                        <button type="submit" class="btn btn-primary" style="padding: 0.55rem 1.75rem; font-weight: 700;">
                             <i class="fas fa-check"></i> حفظ وإدراج القماش
                         </button>
                     </div>
@@ -196,11 +189,14 @@ require_once __DIR__ . '/includes/layout-start.php';
                     </h4>
                 </div>
                 <div class="detail-panel-body" style="padding: 1.15rem; text-align: center;">
-                    <div style="width: 100%; height: 160px; border: 2px dashed #CBD5E1; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #F8FAFC; margin-bottom: 0.85rem;">
-                        <i class="fas fa-cloud-arrow-up" style="font-size: 2rem; color: #94A3B8; margin-bottom: 0.5rem;"></i>
-                        <span style="font-size: 0.78rem; color: #64748B;">اختر صورة واضحة ومقربة لنسيج القماش</span>
+                    <div id="fabricPreviewBox" style="width: 100%; height: 160px; border: 2px dashed #CBD5E1; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #F8FAFC; margin-bottom: 0.85rem; overflow: hidden;">
+                        <img id="fabricImgPreview" src="" alt="" style="display: none; width: 100%; height: 100%; object-fit: cover;">
+                        <div id="fabricImgPlaceholder" style="display: flex; flex-direction: column; align-items: center;">
+                            <i class="fas fa-cloud-arrow-up" style="font-size: 2rem; color: #94A3B8; margin-bottom: 0.5rem;"></i>
+                            <span style="font-size: 0.78rem; color: #64748B;">اختر صورة واضحة ومقربة لنسيج القماش</span>
+                        </div>
                     </div>
-                    <input type="file" name="image" class="form-control" accept="image/*">
+                    <input type="file" name="image" class="form-control" accept="image/png,image/jpeg,image/webp" onchange="previewFabricImage(this)">
                 </div>
             </div>
 
@@ -223,6 +219,24 @@ require_once __DIR__ . '/includes/layout-start.php';
 
     </div>
 </form>
+
+<script>
+function previewFabricImage(input) {
+    if (input.files && input.files[0]) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const img = document.getElementById('fabricImgPreview');
+            const ph = document.getElementById('fabricImgPlaceholder');
+            if (img) {
+                img.src = e.target.result;
+                img.style.display = 'block';
+            }
+            if (ph) ph.style.display = 'none';
+        };
+        reader.readAsDataURL(input.files[0]);
+    }
+}
+</script>
 
 <?php require_once __DIR__ . '/includes/layout-end.php'; ?>
 

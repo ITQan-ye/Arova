@@ -193,7 +193,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                                 <td style="text-align: center;">
                                     <div style="display: flex; gap: 0.35rem; justify-content: center; align-items: center;">
                                         <?php if ($alt['status'] === 'pending'): ?>
-                                            <form method="POST" action="" style="display: inline;">
+                                            <form method="POST" action="" style="display: inline;"> <?= getCsrfField() ?>
                                                 <input type="hidden" name="alteration_id" value="<?= $alt['id'] ?>">
                                                 <input type="hidden" name="status" value="in_progress">
                                                 <button type="submit" class="btn-icon-only btn-sm btn-primary" title="بدء تنفيذ التعديل">
@@ -201,7 +201,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                                                 </button>
                                             </form>
                                         <?php elseif ($alt['status'] === 'in_progress'): ?>
-                                            <form method="POST" action="" style="display: inline;">
+                                            <form method="POST" action="" style="display: inline;"> <?= getCsrfField() ?>
                                                 <input type="hidden" name="alteration_id" value="<?= $alt['id'] ?>">
                                                 <input type="hidden" name="status" value="resolved">
                                                 <button type="submit" class="btn-icon-only btn-sm btn-success" title="تم إنجاز التعديل">
@@ -212,7 +212,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                                         <a href="order-details.php?id=<?= $alt['order_id'] ?>" class="btn-icon-only btn-sm" title="عرض تفاصيل الطلب">
                                             <i class="fas fa-eye"></i>
                                         </a>
-                                        <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف طلب التعديل هذا نهائياً؟');">
+                                        <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف طلب التعديل هذا نهائياً؟');"> <?= getCsrfField() ?>
                                             <input type="hidden" name="alteration_id" value="<?= $alt['id'] ?>">
                                             <input type="hidden" name="action" value="delete">
                                             <button type="submit" class="btn-icon-only btn-sm btn-danger" title="حذف طلب التعديل">

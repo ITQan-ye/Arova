@@ -47,7 +47,7 @@ $stmt = $db->prepare("
     LEFT JOIN users u_tailor ON t.user_id = u_tailor.id
     LEFT JOIN designs d ON o.design_id = d.id
     LEFT JOIN order_details od ON o.id = od.order_id
-    LEFT JOIN order_fabrics ofb ON o.id = ofb.order_id
+    LEFT JOIN order_fabrics ofb ON o.id = ofb.order_id AND ofb.is_active = 1
     LEFT JOIN fabrics f ON ofb.fabric_id = f.id
     LEFT JOIN fabric_shops fs ON ofb.shop_id = fs.id
     WHERE o.id = ?
@@ -81,6 +81,9 @@ $tailoringPrice = (float)($order['tailoring_price'] ?? 0);
 $fabricPrice = (float)($order['fabric_total_price'] ?? 0);
 $totalOrderCost = $tailoringPrice + $fabricPrice;
 $remainingBalance = max(0, $totalOrderCost - $totalPaid);
+
+// Fetch full fabric history for admin audit visibility
+$fabricHistoryList = getOrderFabricsWithHistory($db, $orderId);
 
 // Fetch Status History
 $hStmt = $db->prepare("
@@ -257,21 +260,40 @@ require_once __DIR__ . '/includes/layout-start.php';
             </div>
         </div>
 
-        <!-- Order Audit & Transition History -->
-        <div class="detail-panel">
+        <!-- Order Audit & Transition History (Prominent) -->
+        <div class="detail-panel audit-log-panel">
             <div class="detail-panel-header">
                 <h3 class="detail-panel-title">
-                    <i class="fas fa-clock-rotate-left" style="color: #475569;"></i>
-                    <span>سجل التدقيق وتتبع حالات الطلب</span>
+                    <i class="fas fa-timeline" style="color: #612147;"></i>
+                    <span>سجل التدقيق والتحديثات وتتبع حالات الطلب</span>
                 </h3>
+                <span class="badge badge-info"><?= count($history) ?> تحديث</span>
             </div>
+            <?php if (!empty($fabricHistoryList)): ?>
+                <div style="padding: 0.85rem 1.25rem; background: #FAF7F1; border-bottom: 1px solid #E2E8F0;">
+                    <div style="font-size: 0.82rem; font-weight: 800; color: #0F172A; margin-bottom: 0.4rem;">
+                        <i class="fas fa-scroll" style="color: #059669;"></i> سجل الأقمشة المرتبطة بالطلب (<?= count($fabricHistoryList) ?>):
+                    </div>
+                    <?php foreach ($fabricHistoryList as $fh): ?>
+                        <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; background: #fff; border: 1px solid #E2E8F0; border-radius: 6px; padding: 0.45rem 0.75rem; margin-bottom: 0.35rem; flex-wrap: wrap; gap: 0.4rem;">
+                            <span>
+                                <strong><?= htmlspecialchars($fh['fabric_name'] ?? 'قماش') ?></strong> (<?= htmlspecialchars($fh['shop_name'] ?? 'متجر') ?> — <?= (float)$fh['meters_ordered'] ?> م)
+                                <?php if (!empty($fh['rejection_reason'])): ?>
+                                    <span style="color: #DC2626;"> | سبب الرفض: <?= htmlspecialchars($fh['rejection_reason']) ?></span>
+                                <?php endif; ?>
+                            </span>
+                            <?= renderUnifiedFabricStatus($fh['status'], true) ?>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
             <div class="table-responsive">
                 <table class="table-excel">
                     <thead>
                         <tr>
                             <th>الإجراء والحدث</th>
-                            <th>الحالة الجديدة</th>
-                            <th>الملاحظات</th>
+                            <th>الانتقال (من ← إلى)</th>
+                            <th>الملاحظات التفصيلية</th>
                             <th>المسؤول عن التغيير</th>
                             <th>التاريخ والوقت</th>
                         </tr>
@@ -279,18 +301,27 @@ require_once __DIR__ . '/includes/layout-start.php';
                     <tbody>
                         <?php if (empty($history)): ?>
                             <tr>
-                                <td colspan="5" style="text-align: center; color: #94A3B8; padding: 1.5rem;">لا توجد سجلات تاريخية مسجلة بعد.</td>
+                                <td colspan="5" style="text-align: center; color: #94A3B8; padding: 1.75rem;">لا توجد سجلات تاريخية مسجلة بعد.</td>
                             </tr>
                         <?php else: ?>
                             <?php foreach ($history as $h): ?>
                                 <tr>
-                                    <td><strong style="color: #1E293B;"><?= htmlspecialchars($h['action_title'] ?? 'تحديث حالة الطلب') ?></strong></td>
-                                    <td><?= renderAdminOrderStatusBadge($h['new_status'] ?? '') ?></td>
-                                    <td><span style="font-size: 0.78rem; color: #475569;"><?= htmlspecialchars($h['notes'] ?? '—') ?></span></td>
+                                    <td><strong style="color: #0F172A; font-size: 0.88rem;"><?= htmlspecialchars($h['action_title'] ?? 'تحديث حالة الطلب') ?></strong></td>
                                     <td>
-                                        <span style="font-weight: 600; font-size: 0.78rem; color: #612147;"><?= htmlspecialchars($h['changer_name'] ?? 'النظام التلقائي') ?></span>
+                                        <?php if (!empty($h['old_status']) && $h['old_status'] !== 'none'): ?>
+                                            <span style="font-size: 0.76rem; color: #64748B;"><?= renderAdminOrderStatusBadge($h['old_status']) ?></span>
+                                            <i class="fas fa-arrow-left" style="color: #94A3B8; font-size: 0.72rem; margin: 0 4px;"></i>
+                                        <?php endif; ?>
+                                        <?= renderAdminOrderStatusBadge($h['new_status'] ?? '') ?>
                                     </td>
-                                    <td><span style="font-size: 0.72rem; color: #64748B;"><?= date('Y-m-d H:i', strtotime($h['created_at'])) ?></span></td>
+                                    <td><span style="font-size: 0.84rem; color: #334155; line-height: 1.5; display: block;"><?= nl2br(htmlspecialchars($h['notes'] ?? '—')) ?></span></td>
+                                    <td>
+                                        <span style="font-weight: 700; font-size: 0.82rem; color: #612147;"><?= htmlspecialchars($h['changer_name'] ?? 'النظام التلقائي') ?></span>
+                                        <?php if (!empty($h['changer_role'])): ?>
+                                            <div style="font-size: 0.7rem; color: #64748B;"><?= htmlspecialchars($h['changer_role']) ?></div>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td><span style="font-size: 0.76rem; color: #64748B;"><?= date('Y-m-d H:i', strtotime($h['created_at'])) ?></span></td>
                                 </tr>
                             <?php endforeach; ?>
                         <?php endif; ?>
@@ -370,7 +401,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                 </h4>
             </div>
             <div class="detail-panel-body">
-                <form method="POST" action="" onsubmit="return confirm('تأكيد حذف هذا الطلب نهائياً مع كافة القياسات وسجلات التدقيق؟ لا يمكن التراجع.');">
+                <form method="POST" action="" onsubmit="return confirm('تأكيد حذف هذا الطلب نهائياً مع كافة القياسات وسجلات التدقيق؟ لا يمكن التراجع.');"> <?= getCsrfField() ?>
                     <input type="hidden" name="action" value="delete_order">
                     <button type="submit" class="btn-icon-only btn-danger" style="width: 100%; padding: 0.55rem; font-size: 0.82rem; font-weight: 700;">
                         <i class="fas fa-trash-can"></i> حذف الطلب نهائياً من المنصة

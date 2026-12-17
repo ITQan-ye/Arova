@@ -11,7 +11,7 @@ $orderId = (int)($_GET['order_id'] ?? 0);
 
 // Fetch orders of this tailor
 $ordersStmt = $db->prepare("
-    SELECT o.id, o.order_number, o.item_type, o.status, o.tailoring_price,
+    SELECT o.id, o.order_number, o.item_type, o.status, o.tailoring_price, o.fabric_source,
            u_cust.id AS customer_user_id, u_cust.full_name AS customer_name, u_cust.phone_number AS customer_phone
     FROM orders o
     JOIN customers c ON o.customer_id = c.id
@@ -28,6 +28,9 @@ if (!$orderId && !empty($ordersList)) {
 
 $selectedOrder = null;
 $paidSoFar = 0.0;
+$fabricShopCost = 0.0;
+$tailoringFee = 0.0;
+$totalPrice = 0.0;
 $remaining = 0.0;
 
 if ($orderId > 0) {
@@ -43,7 +46,17 @@ if ($orderId > 0) {
         $pCheck->execute([$orderId]);
         $paidSoFar = (float)$pCheck->fetchColumn();
 
-        $totalPrice = (float)($selectedOrder['tailoring_price'] ?? 0);
+        $activeFab = getActiveOrderFabric($db, $orderId);
+        if (
+            $activeFab
+            && ($selectedOrder['fabric_source'] ?? '') === 'shop_purchase'
+            && !in_array($activeFab['status'], ['rejected_by_tailor', 'cancelled', 'replaced'], true)
+        ) {
+            $fabricShopCost = (float)($activeFab['total_price'] ?? 0);
+        }
+
+        $tailoringFee = (float)($selectedOrder['tailoring_price'] ?? 0);
+        $totalPrice = $tailoringFee + $fabricShopCost;
         $remaining = max(0, $totalPrice - $paidSoFar);
     }
 }
@@ -78,7 +91,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $selectedOrder) {
             $selectedOrder['status'],
             null,
             'تسجيل استلام دفعة مالية يدوية',
-            "تم تسجيل قبض مبلغ " . number_format($amount, 2) . " ر.ي. تفاصيل الدفع: {$methodNote}",
+            "تم تسجيل قبض مبلغ " . formatPrice($amount) . ". تفاصيل الدفع: {$methodNote}",
             $userId
         );
 
@@ -150,11 +163,11 @@ require_once __DIR__ . '/includes/layout-start.php';
                 </div>
                 <div class="detail-panel-body" style="padding: 1.25rem;">
                     
-                    <form method="POST" action="" id="recordPaymentForm">
+                    <form method="POST" action="" id="recordPaymentForm"> <?= getCsrfField() ?>
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
                             <div>
                                 <label class="form-label" style="font-weight: 700; font-size: 0.85rem; color: #1E293B;">
-                                    المبلغ المقبوض (ر.ي) <span style="color: #DC2626;">*</span>
+                                    المبلغ المقبوض (<?= htmlspecialchars(appCurrency()) ?>) <span style="color: #DC2626;">*</span>
                                 </label>
                                 <input type="number" step="0.01" min="1" name="amount" class="form-control" 
                                        value="<?= htmlspecialchars($remaining > 0 ? $remaining : '') ?>" 
@@ -203,8 +216,18 @@ require_once __DIR__ . '/includes/layout-start.php';
                             <strong style="color: #1E293B;"><?= htmlspecialchars($selectedOrder['customer_name']) ?></strong>
                         </div>
                         <div style="display: flex; justify-content: space-between;">
-                            <span style="color: #64748B;">السعر الإجمالي:</span>
-                            <strong style="color: #1E293B;"><?= formatPrice((float)($selectedOrder['tailoring_price'] ?? 0)) ?></strong>
+                            <span style="color: #64748B;">أجرة الخياطة:</span>
+                            <strong style="color: #1E293B;"><?= formatPrice($tailoringFee) ?></strong>
+                        </div>
+                        <?php if ($fabricShopCost > 0): ?>
+                            <div style="display: flex; justify-content: space-between;">
+                                <span style="color: #64748B;">قيمة القماش:</span>
+                                <strong style="color: #0284C7;"><?= formatPrice($fabricShopCost) ?></strong>
+                            </div>
+                        <?php endif; ?>
+                        <div style="display: flex; justify-content: space-between;">
+                            <span style="color: #64748B;">إجمالي المطلوب:</span>
+                            <strong style="color: #1E293B;"><?= formatPrice($totalPrice) ?></strong>
                         </div>
                         <div style="display: flex; justify-content: space-between;">
                             <span style="color: #64748B;">المقبوض سابقاً:</span>

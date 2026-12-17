@@ -136,7 +136,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                 </h4>
             </div>
             <div class="detail-panel-body" style="padding: 1rem;">
-                <form method="POST" action="" id="alterationStatusForm">
+                <form method="POST" action="" id="alterationStatusForm"> <?= getCsrfField() ?>
                     <input type="hidden" name="action" value="update_status">
                     
                     <div style="margin-bottom: 1rem;">

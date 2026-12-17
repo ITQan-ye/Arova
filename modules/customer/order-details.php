@@ -57,18 +57,16 @@ $appStmt = $db->prepare("SELECT * FROM appointments WHERE order_id = ? ORDER BY 
 $appStmt->execute([$orderId]);
 $appointments = $appStmt->fetchAll(PDO::FETCH_ASSOC);
 
-// Fetch Fabric Order
-$fabricStmt = $db->prepare("
-    SELECT of.*, f.name AS fabric_name, f.fabric_type, f.color, f.image_path,
-           fs.shop_name, fs.city AS shop_city, fs.address AS shop_address
-    FROM order_fabrics of
-    JOIN fabrics f ON of.fabric_id = f.id
-    JOIN fabric_shops fs ON of.shop_id = fs.id
-    WHERE of.order_id = ?
-    LIMIT 1
-");
-$fabricStmt->execute([$orderId]);
-$orderFabric = $fabricStmt->fetch(PDO::FETCH_ASSOC);
+// Fetch Active or Latest Fabric Order + Full Fabric History
+$orderFabric = getActiveOrderFabric($db, $orderId);
+$fabricHistoryList = getOrderFabricsWithHistory($db, $orderId);
+$hasRejectedFabric = false;
+foreach ($fabricHistoryList as $fh) {
+    if ($fh['status'] === 'rejected_by_tailor') {
+        $hasRejectedFabric = true;
+        break;
+    }
+}
 
 // Fetch Payments
 $payStmt = $db->prepare("SELECT * FROM payments WHERE order_id = ? ORDER BY id ASC");
@@ -80,8 +78,14 @@ $altStmt = $db->prepare("SELECT * FROM alteration_requests WHERE order_id = ? OR
 $altStmt->execute([$orderId]);
 $alterations = $altStmt->fetchAll(PDO::FETCH_ASSOC);
 
-// Fetch Status History
-$histStmt = $db->prepare("SELECT * FROM order_status_history WHERE order_id = ? ORDER BY created_at DESC");
+// Fetch Status History with actor details
+$histStmt = $db->prepare("
+    SELECT h.*, u.full_name AS changer_name, u.role AS changer_role
+    FROM order_status_history h
+    LEFT JOIN users u ON h.changed_by = u.id
+    WHERE h.order_id = ?
+    ORDER BY h.id DESC
+");
 $histStmt->execute([$orderId]);
 $history = $histStmt->fetchAll(PDO::FETCH_ASSOC);
 
@@ -103,7 +107,11 @@ $breadcrumbs = [
 
 // Build Unified Page Actions (Icon-only with tooltips)
 $pageActions = '<div style="display: flex; align-items: center; gap: 0.4rem;">';
-$pageActions .= '<a href="order-tracking.php?id=' . $order['id'] . '" class="btn-icon-only" title="مسار الإنجاز والتتبع"><i class="fas fa-route"></i></a>';
+if (in_array($order['status'], ['rejected', 'cancelled'], true)) {
+    $pageActions .= '<a href="create-order.php?reorder_id=' . $order['id'] . '" class="btn-icon-only btn-primary" title="إعادة الطلب واختيار خياط آخر"><i class="fas fa-rotate-right"></i></a>';
+} else {
+    $pageActions .= '<a href="order-tracking.php?id=' . $order['id'] . '" class="btn-icon-only" title="مسار الإنجاز والتتبع"><i class="fas fa-route"></i></a>';
+}
 
 if ($order['status'] === 'awaiting_customer_approval') {
     $pageActions .= '<a href="order-approval.php?id=' . $order['id'] . '" class="btn-icon-only btn-warning" title="اعتماد التفاصيل والتسعير"><i class="fas fa-check-double"></i></a>';
@@ -113,8 +121,8 @@ if (in_array($order['status'], ['accepted', 'awaiting_appointment'])) {
     $pageActions .= '<a href="book-appointment.php?order_id=' . $order['id'] . '" class="btn-icon-only btn-info" title="حجز موعد الزيارة والقياس"><i class="fas fa-calendar-plus"></i></a>';
 }
 
-if ($order['status'] === 'awaiting_fabric' && empty($orderFabric)) {
-    $pageActions .= '<a href="fabrics.php?order_id=' . $order['id'] . '" class="btn-icon-only btn-success" title="اختيار القماش من المنصة"><i class="fas fa-scroll"></i></a>';
+if ($order['status'] === 'awaiting_fabric' && (!$orderFabric || $orderFabric['status'] === 'rejected_by_tailor')) {
+    $pageActions .= '<a href="fabrics.php?order_id=' . $order['id'] . '" class="btn-icon-only btn-success" title="اختيار أو تغيير القماش من المنصة"><i class="fas fa-scroll"></i></a>';
 }
 
 if ($order['status'] === 'ready_for_fitting') {
@@ -134,6 +142,87 @@ $pageActions .= '</div>';
 
 require_once __DIR__ . '/includes/layout-start.php';
 ?>
+
+<?php if ($order['status'] === 'rejected'): ?>
+    <div class="detail-panel" style="border: 2px solid #DC2626; background: #FEF2F2; margin-bottom: 1.25rem;">
+        <div class="detail-panel-body" style="padding: 1.25rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+            <div style="display: flex; align-items: center; gap: 1rem;">
+                <div style="width: 48px; height: 48px; border-radius: 50%; background: #FEE2E2; color: #DC2626; display: flex; align-items: center; justify-content: center; font-size: 1.45rem; flex-shrink: 0;">
+                    <i class="fas fa-circle-xmark"></i>
+                </div>
+                <div>
+                    <h3 style="margin: 0 0 0.35rem; font-size: 1.08rem; font-weight: 800; color: #991B1B;">
+                        الطلب مرفوض (اعتذر الخياط <?= htmlspecialchars($order['tailor_name']) ?> عن التنفيذ)
+                    </h3>
+                    <p style="margin: 0; font-size: 0.88rem; color: #7F1D1D; line-height: 1.5;">
+                        <strong>سبب الاعتذار:</strong> <?= htmlspecialchars($order['rejection_reason'] ?: 'لم يحدد الخياط سبباً إضافياً') ?>
+                        <br>يمكنكِ إعادة إرسال هذا الطلب بنفس المواصفات والقماش واختيار خياط آخر من المنصة.
+                    </p>
+                </div>
+            </div>
+            <div style="display: flex; gap: 0.6rem; align-items: center;">
+                <a href="create-order.php?reorder_id=<?= $order['id'] ?>" class="btn btn-primary" style="background: #DC2626; border-color: #DC2626; font-weight: 700; padding: 0.6rem 1.35rem;">
+                    <i class="fas fa-rotate-right"></i> إعادة الطلب واختيار خياط آخر
+                </a>
+            </div>
+        </div>
+    </div>
+<?php elseif ($order['status'] === 'cancelled'): ?>
+    <div class="detail-panel" style="border: 1px solid #CBD5E1; background: #F8FAFC; margin-bottom: 1.25rem;">
+        <div class="detail-panel-body" style="padding: 1.25rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+            <div>
+                <h3 style="margin: 0 0 0.25rem; font-size: 1rem; font-weight: 700; color: #334155;">هذا الطلب ملغي</h3>
+                <p style="margin: 0; font-size: 0.86rem; color: #64748B;">يمكنكِ إعادة تقديم الطلب في أي وقت مع اختيار خياط جديد.</p>
+            </div>
+            <a href="create-order.php?reorder_id=<?= $order['id'] ?>" class="btn btn-primary" style="font-weight: 700;">
+                <i class="fas fa-rotate-right"></i> إعادة الطلب
+            </a>
+        </div>
+    </div>
+<?php endif; ?>
+
+<?php if ($order['status'] === 'awaiting_fabric' && ($orderFabric['status'] ?? '') === 'rejected_by_tailor'): ?>
+    <div class="detail-panel" style="border: 2px solid #DC2626; background: #FEF2F2; margin-bottom: 1.25rem;">
+        <div class="detail-panel-body" style="padding: 1.25rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+            <div style="display: flex; align-items: center; gap: 1rem;">
+                <div style="width: 48px; height: 48px; border-radius: 50%; background: #FEE2E2; color: #DC2626; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; flex-shrink: 0;">
+                    <i class="fas fa-triangle-exclamation"></i>
+                </div>
+                <div>
+                    <h3 style="margin: 0 0 0.35rem; font-size: 1.05rem; font-weight: 700; color: #991B1B;">طلب الخياط استبدال القماش (القماش غير مناسب للتصميم)!</h3>
+                    <p style="margin: 0; font-size: 0.88rem; color: #7F1D1D; line-height: 1.5;">
+                        <strong>سبب الرفض:</strong> <?= htmlspecialchars($orderFabric['rejection_reason'] ?: 'الخامة غير مناسبة لتفصيل الموديل') ?>.
+                        <br>يمكنكِ الآن اختيار قماش بديل من متاجر المنصة مع الحفاظ على سجل طلبكِ ومدفوعاتكِ السابقة دون تغيير.
+                    </p>
+                </div>
+            </div>
+            <div style="display: flex; gap: 0.6rem; align-items: center;">
+                <a href="fabrics.php?order_id=<?= $order['id'] ?>" class="btn btn-primary" style="background: #DC2626; border-color: #DC2626; font-weight: 700; padding: 0.55rem 1.25rem;">
+                    <i class="fas fa-rotate"></i> تغيير واختيار قماش بديل
+                </a>
+            </div>
+        </div>
+    </div>
+<?php elseif ($order['status'] === 'awaiting_fabric' && empty($orderFabric)): ?>
+    <div class="detail-panel" style="border: 2px solid #0284C7; background: #F0F9FF; margin-bottom: 1.25rem;">
+        <div class="detail-panel-body" style="padding: 1.25rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+            <div style="display: flex; align-items: center; gap: 1rem;">
+                <div style="width: 48px; height: 48px; border-radius: 50%; background: #E0F2FE; color: #0284C7; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; flex-shrink: 0;">
+                    <i class="fas fa-scroll"></i>
+                </div>
+                <div>
+                    <h3 style="margin: 0 0 0.35rem; font-size: 1.05rem; font-weight: 700; color: #0369A1;">الطلب بانتظار توفير القماش</h3>
+                    <p style="margin: 0; font-size: 0.88rem; color: #0C4A6E; line-height: 1.5;">
+                        <?= $order['fabric_source'] === 'shop_purchase' ? 'اختاري القماش المطلوب من متاجر الأقمشة لإرساله للخياط.' : 'يرجى تسليم قماشكِ للخياط ليؤكد استلامه وبدء القص، أو يمكنكِ اختيار قماش من متاجر المنصة.' ?>
+                    </p>
+                </div>
+            </div>
+            <a href="fabrics.php?order_id=<?= $order['id'] ?>" class="btn btn-primary" style="background: #0284C7; border-color: #0284C7; font-weight: 700; padding: 0.55rem 1.25rem;">
+                <i class="fas fa-scroll"></i> اختيار قماش من المتاجر
+            </a>
+        </div>
+    </div>
+<?php endif; ?>
 
 <?php if ($order['status'] === 'awaiting_customer_approval'): ?>
     <div class="detail-panel" style="border: 2px solid #F59E0B; background: #FFFBEB; margin-bottom: 1.25rem;">
@@ -323,30 +412,65 @@ require_once __DIR__ . '/includes/layout-start.php';
             </div>
         </div>
 
-        <!-- 3. Fabric Order Section (If selected) -->
-        <?php if ($orderFabric): ?>
+        <!-- 3. Fabric Order Section (Current & Replacement History) -->
+        <?php if ($orderFabric || !empty($fabricHistoryList)): ?>
             <div class="detail-panel">
                 <div class="detail-panel-header">
                     <div class="detail-panel-title">
                         <i class="fas fa-scroll" style="color: #059669;"></i>
                         <span>قماش الفستان المختار</span>
                     </div>
-                    <?= renderFabricStatusBadge($orderFabric['status']) ?>
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                        <?php if ($orderFabric): ?>
+                            <?= renderUnifiedFabricStatus($orderFabric['status'], true) ?>
+                        <?php endif; ?>
+                        <?php if ($orderFabric && in_array($orderFabric['status'], ['rejected_by_tailor', 'awaiting_shop_review'], true) && in_array($order['status'], ['pending_tailor_review', 'accepted', 'awaiting_appointment', 'approved', 'awaiting_fabric'], true)): ?>
+                            <a href="fabrics.php?order_id=<?= $order['id'] ?>" class="btn btn-outline-secondary btn-sm" style="font-size: 0.76rem;">
+                                <i class="fas fa-rotate"></i> تغيير القماش
+                            </a>
+                        <?php endif; ?>
+                    </div>
                 </div>
                 <div class="detail-panel-body">
-                    <div style="display: flex; gap: 1rem; align-items: center;">
-                        <?php if (!empty($orderFabric['image_path'])): ?>
-                            <img src="<?= htmlspecialchars(fabricImageUrl($orderFabric['image_path'])) ?>" alt="" style="width: 80px; height: 80px; object-fit: cover; border-radius: 6px; border: 1px solid #CBD5E1; background: #F8FAFC;" onerror="this.onerror=null; this.src='<?= asset('img/fashion.png') ?>';">
-                        <?php endif; ?>
-                        <div>
-                            <div style="font-weight: 700; color: #1E293B; font-size: 1rem;"><?= htmlspecialchars($orderFabric['fabric_name']) ?></div>
-                            <div style="font-size: 0.85rem; color: #64748B;">النوع: <?= htmlspecialchars($orderFabric['fabric_type']) ?> | اللون: <?= htmlspecialchars($orderFabric['color']) ?></div>
-                            <div style="font-size: 0.85rem; color: #64748B;">المتجر: <?= htmlspecialchars($orderFabric['shop_name']) ?> (<?= htmlspecialchars($orderFabric['shop_city']) ?>)</div>
-                            <div style="margin-top: 0.25rem; font-weight: 700; color: #0F172A;">
-                                <?= $orderFabric['meters_ordered'] ?> متر × <?= formatPrice($orderFabric['unit_price']) ?> = <?= formatPrice($orderFabric['total_price']) ?>
+                    <?php if ($orderFabric): ?>
+                        <div style="display: flex; gap: 1rem; align-items: center;">
+                            <?php if (!empty($orderFabric['image_path'])): ?>
+                                <img src="<?= htmlspecialchars(fabricImageUrl($orderFabric['image_path'])) ?>" alt="" style="width: 80px; height: 80px; object-fit: cover; border-radius: 6px; border: 1px solid #CBD5E1; background: #F8FAFC;" onerror="this.onerror=null; this.src='<?= asset('img/fashion.png') ?>';">
+                            <?php endif; ?>
+                            <div>
+                                <div style="font-weight: 700; color: #1E293B; font-size: 1rem;"><?= htmlspecialchars($orderFabric['fabric_name'] ?? 'قماش') ?></div>
+                                <div style="font-size: 0.85rem; color: #64748B;">النوع: <?= htmlspecialchars($orderFabric['fabric_type'] ?? '—') ?> | اللون: <?= htmlspecialchars($orderFabric['color'] ?? '—') ?></div>
+                                <div style="font-size: 0.85rem; color: #64748B;">المتجر: <?= htmlspecialchars($orderFabric['shop_name'] ?? '—') ?> (<?= htmlspecialchars($orderFabric['shop_city'] ?? '') ?>)</div>
+                                <div style="margin-top: 0.25rem; font-weight: 700; color: #0F172A;">
+                                    <?= $orderFabric['meters_ordered'] ?> متر × <?= formatPrice($orderFabric['unit_price']) ?> = <?= formatPrice($orderFabric['total_price']) ?>
+                                </div>
+                                <?php if (!empty($orderFabric['rejection_reason'])): ?>
+                                    <div style="margin-top: 0.45rem; background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; padding: 0.45rem 0.75rem; border-radius: 6px; font-size: 0.82rem;">
+                                        <strong>ملاحظة الخياط حول القماش:</strong> <?= htmlspecialchars($orderFabric['rejection_reason']) ?>
+                                    </div>
+                                <?php endif; ?>
                             </div>
                         </div>
-                    </div>
+                    <?php endif; ?>
+
+                    <?php if (count($fabricHistoryList) > 1): ?>
+                        <div style="margin-top: 1rem; padding-top: 0.85rem; border-top: 1px dashed #E2E8F0;">
+                            <div style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 0.5rem;">
+                                <i class="fas fa-history"></i> سجل الأقمشة السابقة والمستبدلة (<?= count($fabricHistoryList) - 1 ?>):
+                            </div>
+                            <?php foreach ($fabricHistoryList as $fh): if ($orderFabric && (int)$fh['id'] === (int)$orderFabric['id']) continue; ?>
+                                <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 0.6rem 0.85rem; margin-bottom: 0.4rem; font-size: 0.8rem;">
+                                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                                        <span><strong><?= htmlspecialchars($fh['fabric_name'] ?? 'قماش') ?></strong> (<?= htmlspecialchars($fh['shop_name'] ?? '') ?> — <?= (float)$fh['meters_ordered'] ?> م)</span>
+                                        <?= renderUnifiedFabricStatus($fh['status']) ?>
+                                    </div>
+                                    <?php if (!empty($fh['rejection_reason'])): ?>
+                                        <div style="color: #B91C1C; margin-top: 0.25rem;">سبب الاستبدال/الرفض: <?= htmlspecialchars($fh['rejection_reason']) ?></div>
+                                    <?php endif; ?>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
                 </div>
             </div>
         <?php endif; ?>
@@ -369,7 +493,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                             </div>
                             <p style="margin: 0 0 0.5rem; color: #1E293B; font-size: 0.9rem;"><?= nl2br(htmlspecialchars($alt['description'])) ?></p>
                             <?php if (!empty($alt['tailor_response'])): ?>
-                                <div style="background: #F8FAFC; border-right: 3px solid #2563EB; padding: 0.5rem 0.75rem; border-radius: 4px; font-size: 0.85rem; color: #334155;">
+                                <div style="background: #F8FAFC; padding: 0.5rem 0.75rem; border-radius: 4px; font-size: 0.85rem; color: #334155;">
                                     <strong>رد الخياط:</strong> <?= htmlspecialchars($alt['tailor_response']) ?>
                                 </div>
                             <?php endif; ?>
@@ -379,9 +503,64 @@ require_once __DIR__ . '/includes/layout-start.php';
             </div>
         <?php endif; ?>
 
+        <!-- 5. Prominent Full-Width Order Status & Update Log -->
+        <div class="detail-panel audit-log-panel" style="margin-top: 1.25rem;">
+            <div class="detail-panel-header">
+                <div class="detail-panel-title">
+                    <i class="fas fa-timeline" style="color: var(--color-primary);"></i>
+                    <span>سجل التحديثات ومراحل الطلب الموثقة</span>
+                </div>
+                <span class="badge badge-info"><?= count($history) ?> سجل</span>
+            </div>
+            <div class="detail-panel-body" style="padding: 1.25rem;">
+                <?php if (empty($history)): ?>
+                    <div style="text-align: center; color: #94A3B8; padding: 2rem 0;">
+                        <i class="fas fa-clock-rotate-left" style="font-size: 2rem; color: #CBD5E1; margin-bottom: 0.5rem;"></i>
+                        <p style="margin: 0;">لا توجد تحديثات مسجلة لهذا الطلب حتى الآن.</p>
+                    </div>
+                <?php else: ?>
+                    <div class="tracking-timeline">
+                        <?php foreach ($history as $h): ?>
+                            <div class="timeline-item done">
+                                <div class="timeline-marker"><i class="fas fa-check"></i></div>
+                                <div class="timeline-card" style="padding: 1rem 1.15rem;">
+                                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.35rem;">
+                                        <strong style="color: #0F172A; font-size: 0.96rem;"><?= htmlspecialchars($h['action_title']) ?></strong>
+                                        <span style="font-size: 0.78rem; color: #64748B; background: #F1F5F9; padding: 2px 8px; border-radius: 4px;">
+                                            <i class="fas fa-clock"></i> <?= date('Y-m-d — h:i A', strtotime($h['created_at'])) ?>
+                                        </span>
+                                    </div>
+                                    <?php if (!empty($h['new_status'])): ?>
+                                        <div class="audit-status-transition">
+                                            <?php if (!empty($h['old_status']) && $h['old_status'] !== 'none'): ?>
+                                                <span><?= htmlspecialchars(ORDER_STATUS_LABELS_AR[$h['old_status']] ?? $h['old_status']) ?></span>
+                                                <i class="fas fa-arrow-left" style="color: #94A3B8;"></i>
+                                            <?php endif; ?>
+                                            <span style="color: var(--color-primary);"><?= htmlspecialchars(ORDER_STATUS_LABELS_AR[$h['new_status']] ?? $h['new_status']) ?></span>
+                                        </div>
+                                    <?php endif; ?>
+                                    <?php if (!empty($h['notes'])): ?>
+                                        <div style="color: #334155; font-size: 0.88rem; line-height: 1.65; margin: 0.45rem 0; background: #F8FAFC; padding: 0.65rem 0.85rem; border-radius: 6px;">
+                                            <?= nl2br(htmlspecialchars($h['notes'])) ?>
+                                        </div>
+                                    <?php endif; ?>
+                                    <div style="font-size: 0.76rem; color: #64748B; margin-top: 0.35rem;">
+                                        <i class="fas fa-user-pen"></i> بواسطة: <strong><?= htmlspecialchars($h['changer_name'] ?: 'النظام') ?></strong>
+                                        <?php if (!empty($h['changer_role'])): ?>
+                                            (<?= htmlspecialchars(ROLE_LABELS_AR[$h['changer_role']] ?? $h['changer_role']) ?>)
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+
     </div>
 
-    <!-- Right Column: Tailor Info, Pricing, Appointments & History -->
+    <!-- Right Column: Tailor Info, Pricing, Appointments -->
     <div>
 
         <!-- Tailor Profile Card -->
@@ -458,29 +637,6 @@ require_once __DIR__ . '/includes/layout-start.php';
                         </div>
                     <?php endforeach; ?>
                 <?php endif; ?>
-            </div>
-        </div>
-
-        <!-- Recent Status Log -->
-        <div class="detail-panel">
-            <div class="detail-panel-header">
-                <div class="detail-panel-title">
-                    <i class="fas fa-clock-rotate-left"></i>
-                    <span>سجل التحديثات</span>
-                </div>
-            </div>
-            <div class="detail-panel-body" style="padding: 0.75rem 1rem; font-size: 0.85rem;">
-                <ul style="list-style: none; padding: 0; margin: 0;">
-                    <?php foreach ($history as $h): ?>
-                        <li style="margin-bottom: 0.75rem; border-bottom: 1px solid #F1F5F9; padding-bottom: 0.5rem;">
-                            <div style="font-weight: 700; color: #1E293B;"><?= htmlspecialchars($h['action_title']) ?></div>
-                            <?php if (!empty($h['notes'])): ?>
-                                <div style="color: #64748B; font-size: 0.8rem;"><?= htmlspecialchars($h['notes']) ?></div>
-                            <?php endif; ?>
-                            <small style="color: #94A3B8;"><?= date('Y-m-d h:i A', strtotime($h['created_at'])) ?></small>
-                        </li>
-                    <?php endforeach; ?>
-                </ul>
             </div>
         </div>
 

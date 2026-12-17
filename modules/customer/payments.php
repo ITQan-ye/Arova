@@ -29,17 +29,17 @@ $breadcrumbs = [
 
 require_once __DIR__ . '/includes/layout-start.php';
 
-// Fetch customer payments
+// Fetch customer payments (excluding internal Tailor <-> Shop settlement entries)
 $stmt = $db->prepare("
     SELECT p.*, o.order_number, o.item_type,
            u_rec.full_name AS receiver_name, u_rec.role AS receiver_role
     FROM payments p
     JOIN orders o ON p.order_id = o.id
     LEFT JOIN users u_rec ON p.receiver_user_id = u_rec.id
-    WHERE o.customer_id = ?
+    WHERE o.customer_id = ? AND p.payer_user_id = ?
     ORDER BY p.recorded_at DESC
 ");
-$stmt->execute([$customerId]);
+$stmt->execute([$customerId, (int)($currentUser['id'] ?? 0)]);
 $payments = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 // Calculate totals
@@ -59,8 +59,8 @@ foreach ($payments as $p) {
     <div class="metric-card">
         <div class="metric-card-info">
             <div class="metric-title">إجمالي المبالغ المسددة</div>
-            <div class="metric-value" style="color: #10B981;"><?= number_format($totalPaid, 2) ?> ر.س</div>
-            <div class="metric-sub">أجور خياطة وأقمشة موثقة</div>
+            <div class="metric-value" style="color: #10B981;"><?= formatPrice($totalPaid) ?></div>
+            <div class="metric-sub">مدفوعات طلبات التفصيل الموثقة</div>
         </div>
         <div class="metric-icon green">
             <i class="fas fa-receipt"></i>
@@ -70,7 +70,7 @@ foreach ($payments as $p) {
     <div class="metric-card">
         <div class="metric-card-info">
             <div class="metric-title">مبالغ مستحقة أو قيد السداد</div>
-            <div class="metric-value" style="color: <?= $totalUnpaid > 0 ? '#D97706' : '#64748B' ?>;"><?= number_format($totalUnpaid, 2) ?> ر.س</div>
+            <div class="metric-value" style="color: <?= $totalUnpaid > 0 ? '#D97706' : '#64748B' ?>;"><?= formatPrice($totalUnpaid) ?></div>
             <div class="metric-sub">بانتظار التأكيد أو الاستلام</div>
         </div>
         <div class="metric-icon gold">
@@ -128,7 +128,7 @@ foreach ($payments as $p) {
                                     <?= htmlspecialchars($p['receiver_name'] ?: 'المنصة') ?>
                                 </td>
                                 <td style="padding: 0.75rem 1rem; font-weight: 800; color: #0F172A;">
-                                    <?= number_format($p['amount'], 2) ?> ر.س
+                                    <?= formatPrice((float)$p['amount']) ?>
                                 </td>
                                 <td style="padding: 0.75rem 1rem; font-size: 0.85rem; color: #64748B;">
                                     <?= htmlspecialchars($p['payment_method_note'] ?: 'دفع إلكتروني / تحويل') ?>
@@ -150,7 +150,7 @@ foreach ($payments as $p) {
                                         <a href="payment-details.php?id=<?= $p['id'] ?>" class="btn-icon-only btn-sm" title="عرض السند / الإيصال">
                                             <i class="fas fa-receipt"></i>
                                         </a>
-                                        <form method="POST" action="" onsubmit="return confirm('تأكيد حذف هذا السند المالي؟');" style="display: inline;">
+                                        <form method="POST" action="" onsubmit="return confirm('تأكيد حذف هذا السند المالي؟');" style="display: inline;"> <?= getCsrfField() ?>
                                             <input type="hidden" name="delete_payment_id" value="<?= $p['id'] ?>">
                                             <button type="submit" class="btn-icon-only btn-sm btn-danger" title="حذف السند">
                                                 <i class="fas fa-trash-alt"></i>

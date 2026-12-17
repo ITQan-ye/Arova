@@ -22,10 +22,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action']) && 
 }
 
 $search = trim($_GET['search'] ?? '');
+$stockFilter = trim($_GET['stock'] ?? '');
 
 $sql = "
     SELECT f.*, fc.name AS category_name,
-           (SELECT COALESCE(SUM(of.meters_ordered), 0) FROM order_fabrics of WHERE of.fabric_id = f.id AND of.status = 'delivered') AS total_meters_sold
+           (SELECT COALESCE(SUM(of.meters_ordered), 0) FROM order_fabrics of WHERE of.fabric_id = f.id AND of.status IN ('sent_to_tailor', 'received_by_tailor')) AS total_meters_sold
     FROM fabrics f
     LEFT JOIN fabric_categories fc ON f.category_id = fc.id
     WHERE f.shop_id = ?
@@ -37,6 +38,13 @@ if ($search !== '') {
     $params[] = "%{$search}%";
     $params[] = "%{$search}%";
     $params[] = "%{$search}%";
+}
+if ($stockFilter === 'out') {
+    $sql .= " AND f.available_meters <= 0";
+} elseif ($stockFilter === 'low') {
+    $sql .= " AND f.available_meters > 0 AND f.available_meters < 10";
+} elseif ($stockFilter === 'available') {
+    $sql .= " AND f.available_meters >= 10";
 }
 
 $sql .= " ORDER BY f.available_meters ASC";
@@ -91,20 +99,31 @@ require_once __DIR__ . '/includes/layout-start.php';
     </div>
 </div>
 
-<!-- Search Toolbar -->
-<div class="toolbar" style="margin-bottom: 1.25rem;">
-    <div class="toolbar-right">
-        <form method="GET" action="" style="display: flex; gap: 0.5rem; align-items: center; width: 100%;">
-            <input type="text" name="search" class="form-control" placeholder="بحث باسم القماش أو نوع الخامة..." value="<?= htmlspecialchars($search) ?>" style="min-width: 280px;">
-            <button type="submit" class="btn-icon-only" title="بحث"><i class="fas fa-search"></i></button>
-            <?php if ($search !== ''): ?>
-                <a href="inventory.php" class="btn-icon-only btn-filter-reset" title="إلغاء التصفية"><i class="fas fa-xmark"></i></a>
-            <?php endif; ?>
-        </form>
-    </div>
+<!-- Search & Filter Toolbar -->
+<div class="detail-panel" style="padding: 0.75rem 1rem; margin-bottom: 1.25rem;">
+    <form method="GET" action="" style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+        <div style="flex: 1; min-width: 220px; position: relative;">
+            <i class="fas fa-search" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #94A3B8; font-size: 0.85rem;"></i>
+            <input type="text" name="search" class="form-control" placeholder="ابحث باسم القماش، نوع الخامة، أو اللون..." value="<?= htmlspecialchars($search) ?>" style="padding-right: 32px;">
+        </div>
+
+        <div style="width: 180px;">
+            <select name="stock" class="form-control" onchange="this.form.submit()">
+                <option value="">كافة مستويات المخزون</option>
+                <option value="available" <?= $stockFilter === 'available' ? 'selected' : '' ?>>متوفر وكافٍ</option>
+                <option value="low" <?= $stockFilter === 'low' ? 'selected' : '' ?>>منخفض وقارب النفاد</option>
+                <option value="out" <?= $stockFilter === 'out' ? 'selected' : '' ?>>منتهي الرصيد (0 م)</option>
+            </select>
+        </div>
+
+        <button type="submit" class="btn-icon-only" title="بحث"><i class="fas fa-search"></i></button>
+        <?php if ($search !== '' || $stockFilter !== ''): ?>
+            <a href="inventory.php" class="btn-icon-only" title="إلغاء التصفية"><i class="fas fa-xmark"></i></a>
+        <?php endif; ?>
+    </form>
 </div>
 
-<div class="detail-panel">
+<div class="detail-panel" style="padding: 0; overflow: hidden; margin-bottom: 1.5rem;">
     <div class="detail-panel-header">
         <h3 class="detail-panel-title">
             <i class="fas fa-boxes-stacked" style="color: #059669;"></i>
@@ -170,7 +189,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                                 <?php endif; ?>
                             </td>
                             <td style="text-align: center;">
-                                <form method="POST" action="" style="display: inline-flex; gap: 0.35rem; align-items: center;" onsubmit="return confirm('تأكيد تحديث رصيد أمتار هذا القماش؟');">
+                                <form method="POST" action="" style="display: inline-flex; gap: 0.35rem; align-items: center;" onsubmit="return confirm('تأكيد تحديث رصيد أمتار هذا القماش؟');"> <?= getCsrfField() ?>
                                     <input type="hidden" name="action" value="adjust_stock">
                                     <input type="hidden" name="fabric_id" value="<?= $f['id'] ?>">
                                     <input type="number" step="0.5" min="0" name="new_meters" value="<?= $m ?>" class="form-control" style="width: 80px; padding: 0.25rem 0.45rem; text-align: center; font-size: 0.8rem; font-weight: 700;">

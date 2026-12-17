@@ -6,6 +6,7 @@
  */
 
 defined('AROVA_ACCESS') or define('AROVA_ACCESS', true);
+require_once __DIR__ . '/fabric-status-helpers.php';
 
 /**
  * Render User Status (Colored Font, No Badge, No Icons)

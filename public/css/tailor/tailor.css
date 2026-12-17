@@ -1067,7 +1067,6 @@ textarea.form-control {
 .action-alert {
     background: #FFFBEB;
     border: 1px solid #FDE68A;
-    border-right: 3px solid #F59E0B;
     border-radius: 5px;
     padding: 0.75rem 1rem;
     display: flex;
@@ -1174,4 +1173,88 @@ textarea.form-control {
         opacity: 1;
         pointer-events: auto;
     }
+}
+
+/* Interactive Clickable Status Stepper (Tailor & Fabric Shop) */
+.order-stepper-interactive {
+    flex-wrap: wrap;
+    gap: 0.5rem 0;
+}
+.order-stepper-interactive .order-step {
+    min-width: 78px;
+}
+.order-stepper-interactive .step-circle-btn {
+    padding: 0;
+    cursor: pointer;
+    position: relative;
+    outline: none;
+    text-decoration: none;
+}
+.order-stepper-interactive .step-circle-btn:hover:not(:disabled) {
+    transform: translateY(-2px) scale(1.08);
+    border-color: #4A1E2D;
+    box-shadow: 0 4px 12px rgba(74, 30, 45, 0.22);
+}
+.order-stepper-interactive .order-step.completed .step-circle-btn:hover:not(:disabled) {
+    box-shadow: 0 4px 12px rgba(74, 30, 45, 0.35);
+}
+.order-stepper-interactive .step-circle-btn:disabled,
+.order-stepper-interactive .order-step.is-locked .step-circle {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+.order-stepper-interactive .step-circle-btn:focus-visible {
+    box-shadow: 0 0 0 3px rgba(74, 30, 45, 0.3);
+}
+.stepper-interactive-hint {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    font-size: 0.76rem;
+    color: #64748B;
+    margin-top: -0.5rem;
+    margin-bottom: 0.25rem;
+}
+
+/* Interactive Clickable Status Stepper (Tailor & Fabric Shop) */
+.order-stepper-interactive {
+    flex-wrap: wrap;
+    gap: 0.5rem 0;
+}
+.order-stepper-interactive .order-step {
+    min-width: 78px;
+}
+.order-stepper-interactive .step-circle-btn {
+    padding: 0;
+    cursor: pointer;
+    position: relative;
+    outline: none;
+    text-decoration: none;
+}
+.order-stepper-interactive .step-circle-btn:hover:not(:disabled) {
+    transform: translateY(-2px) scale(1.08);
+    border-color: #4A1E2D;
+    box-shadow: 0 4px 12px rgba(74, 30, 45, 0.22);
+}
+.order-stepper-interactive .order-step.completed .step-circle-btn:hover:not(:disabled) {
+    box-shadow: 0 4px 12px rgba(74, 30, 45, 0.35);
+}
+.order-stepper-interactive .step-circle-btn:disabled,
+.order-stepper-interactive .order-step.is-locked .step-circle {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+.order-stepper-interactive .step-circle-btn:focus-visible {
+    box-shadow: 0 0 0 3px rgba(74, 30, 45, 0.3);
+}
+.stepper-interactive-hint {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    font-size: 0.76rem;
+    color: #64748B;
+    margin-top: -0.5rem;
+    margin-bottom: 0.25rem;
 }

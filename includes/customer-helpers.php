@@ -7,6 +7,7 @@ defined('AROVA_ACCESS') or define('AROVA_ACCESS', true);
 
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/fabric-status-helpers.php';
 
 /**
  * Returns the customer ID from the customers table for a given user_id
@@ -98,28 +99,23 @@ function renderExecutionStageLabel(?string $stage): string {
     return EXECUTION_STAGE_LABELS_AR[$stage] ?? 'غير محدد';
 }
 
+function renderOrderExecutionCell(string $orderStatus, ?string $stage): string {
+    if ($orderStatus === 'rejected') {
+        return '<span style="color: #DC2626; font-weight: 700;">مرفوض من الخياط</span>';
+    }
+    if ($orderStatus === 'cancelled') {
+        return '<span style="color: #64748B; font-weight: 700;">ملغي</span>';
+    }
+    return htmlspecialchars(EXECUTION_STAGE_LABELS_AR[$stage] ?? 'غير محدد');
+}
+
 /**
- * Fabric order status labels in Arabic
+ * Fabric order status labels in Arabic (Unified)
  */
-const FABRIC_ORDER_STATUS_LABELS_AR = [
-    'not_selected'          => 'لم يتم الاختيار',
-    'awaiting_shop_review'  => 'بانتظار مراجعة المتجر',
-    'awaiting_payment'      => 'بانتظار تسجيل الدفع',
-    'paid'                  => 'تم سداد قيمة القماش',
-    'preparing'             => 'قيد التجهيز والقص بالمتجر',
-    'ready'                 => 'جاهز للإرسال',
-    'sent_to_tailor'        => 'تم إرساله إلى خياط الخياط',
-    'received_by_tailor'    => 'استلمه الخياط بنجاح',
-    'cancelled'             => 'ملغي'
-];
+const FABRIC_ORDER_STATUS_LABELS_AR = UNIFIED_FABRIC_STATUS_LABELS;
 
 function renderFabricStatusBadge(string $status): string {
-    $label = FABRIC_ORDER_STATUS_LABELS_AR[$status] ?? $status;
-    $class = 'badge-neutral';
-    if (in_array($status, ['paid', 'received_by_tailor'])) $class = 'badge-success';
-    elseif (in_array($status, ['awaiting_shop_review', 'awaiting_payment', 'preparing', 'sent_to_tailor'])) $class = 'badge-warning';
-    elseif ($status === 'cancelled') $class = 'badge-danger';
-    return '<span class="badge ' . htmlspecialchars($class) . '">' . htmlspecialchars($label) . '</span>';
+    return renderUnifiedFabricStatus($status, true);
 }
 
 /**

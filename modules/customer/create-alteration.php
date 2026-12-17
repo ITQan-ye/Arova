@@ -38,27 +38,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'يرجى كتابة وصف التعديلات المطلوبة بدقة.';
     }
 
+    // Validate optional alteration image before starting DB transaction
+    $uploadedImagePath = null;
+    if (!empty($_FILES['alteration_image']['name']) && $_FILES['alteration_image']['error'] !== UPLOAD_ERR_NO_FILE) {
+        $upRes = uploadValidatedImage($_FILES['alteration_image'], 'alterations', 'alt_' . $orderId, 5, false);
+        if ($upRes['success']) {
+            $uploadedImagePath = $upRes['relative_path'];
+        } else {
+            $errors[] = $upRes['error'];
+        }
+    }
+
     if (empty($errors)) {
         try {
             $db->beginTransaction();
-
-            // Handle Image Upload if any
-            $uploadedImagePath = null;
-            if (!empty($_FILES['alteration_image']['name']) && $_FILES['alteration_image']['error'] === UPLOAD_ERR_OK) {
-                $ext = strtolower(pathinfo($_FILES['alteration_image']['name'], PATHINFO_EXTENSION));
-                $allowed = ['jpg', 'jpeg', 'png', 'webp'];
-                if (in_array($ext, $allowed)) {
-                    $uploadDir = ROOT_PATH . '/uploads/alterations';
-                    if (!is_dir($uploadDir)) {
-                        mkdir($uploadDir, 0755, true);
-                    }
-                    $filename = 'alt_' . $orderId . '_' . time() . '.' . $ext;
-                    $dest = $uploadDir . '/' . $filename;
-                    if (move_uploaded_file($_FILES['alteration_image']['tmp_name'], $dest)) {
-                        $uploadedImagePath = 'uploads/alterations/' . $filename;
-                    }
-                }
-            }
 
             // Insert alteration request
             $ins = $db->prepare("
@@ -154,7 +147,7 @@ require_once __DIR__ . '/includes/layout-start.php';
             </div>
 
             <div class="detail-panel-body">
-                <form method="POST" action="" enctype="multipart/form-data" id="createAlterationForm">
+                <form method="POST" action="" enctype="multipart/form-data" id="createAlterationForm"> <?= getCsrfField() ?>
                     <div style="margin-bottom: 1.25rem;">
                         <label style="font-size: 0.82rem; font-weight: 700; color: #1E293B; margin-bottom: 0.35rem; display: block;">
                             وصف التعديلات المرغوبة بدقة <span style="color: #EF4444;">*</span>

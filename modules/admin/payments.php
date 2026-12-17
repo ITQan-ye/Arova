@@ -217,7 +217,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                                 <span style="font-size: 0.74rem; color: #64748B;"><?= date('Y-m-d H:i', strtotime($p['recorded_at'] ?? 'now')) ?></span>
                             </td>
                             <td style="text-align: center;">
-                                <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف سند الدفع هذا؟');">
+                                <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف سند الدفع هذا؟');"> <?= getCsrfField() ?>
                                     <input type="hidden" name="action" value="delete_payment">
                                     <input type="hidden" name="payment_id" value="<?= $p['id'] ?>">
                                     <button type="submit" class="btn-icon-only" style="width: 28px; height: 28px; font-size: 0.75rem; color: #DC2626;" title="حذف السند">

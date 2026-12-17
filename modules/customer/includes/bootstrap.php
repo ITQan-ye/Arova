@@ -10,10 +10,16 @@ require_once __DIR__ . '/../../../config/app.php';
 require_once __DIR__ . '/../../../config/database.php';
 require_once __DIR__ . '/../../../includes/auth.php';
 require_once __DIR__ . '/../../../includes/permissions.php';
+require_once __DIR__ . '/../../../includes/csrf.php';
+require_once __DIR__ . '/../../../includes/validation.php';
 require_once __DIR__ . '/../../../includes/customer-helpers.php';
 
 // Strict Role Guard
 requireRole(ROLE_CUSTOMER);
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    requireValidCsrf();
+}
 
 $currentUser = getCurrentUser();
 $db = getDBConnection();

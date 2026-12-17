@@ -124,7 +124,7 @@ require_once __DIR__ . '/includes/layout-start.php';
         </div>
 
         <div class="detail-panel-body">
-            <form method="POST" action="" id="feedbackForm">
+            <form method="POST" action="" id="feedbackForm"> <?= getCsrfField() ?>
                 <div style="margin-bottom: 1.25rem;">
                     <label style="font-size: 0.88rem; font-weight: 700; color: #1E293B; margin-bottom: 0.35rem; display: block;">
                         اختيار الطلب المراد تقييمه <span style="color: #EF4444;">*</span>

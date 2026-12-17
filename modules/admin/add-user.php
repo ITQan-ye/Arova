@@ -268,7 +268,7 @@ require_once __DIR__ . '/includes/layout-start.php';
             </div>
             
             <div class="detail-panel-body">
-                <form method="POST" action="" id="addUserForm">
+                <form method="POST" action="" id="addUserForm"> <?= getCsrfField() ?>
                     
                     <!-- Role Selection -->
                     <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 1rem; margin-bottom: 1.25rem;">

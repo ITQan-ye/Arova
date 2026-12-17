@@ -114,8 +114,11 @@ require_once __DIR__ . '/includes/layout-start.php';
                             <td><span style="color: #D97706; font-weight: 700;">بانتظار مراجعتك</span></td>
                             <td style="text-align: center;">
                                 <div style="display: inline-flex; gap: 0.35rem;" onclick="event.stopPropagation();">
-                                    <a href="order-review.php?id=<?= $o['id'] ?>" class="btn-icon-only btn-primary" style="width: 28px; height: 28px; font-size: 0.75rem;" title="مراجعة واتخاذ قرار">
-                                        <i class="fas fa-signature"></i>
+                                    <a href="order-review.php?id=<?= $o['id'] ?>&decision=accept" class="btn-icon-only btn-success" style="width: 28px; height: 28px; font-size: 0.75rem; background:#059669 !important;border-color:#059669 !important;color:#fff !important;" title="قبول الطلب">
+                                        <i class="fas fa-check"></i>
+                                    </a>
+                                    <a href="order-review.php?id=<?= $o['id'] ?>&decision=reject" class="btn-icon-only btn-danger" style="width: 28px; height: 28px; font-size: 0.75rem;" title="رفض / اعتذار عن الطلب">
+                                        <i class="fas fa-xmark"></i>
                                     </a>
                                     <a href="order-details.php?id=<?= $o['id'] ?>" class="btn-icon-only" style="width: 28px; height: 28px; font-size: 0.75rem;" title="تفاصيل كاملة">
                                         <i class="fas fa-eye"></i>

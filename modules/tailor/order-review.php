@@ -40,6 +40,9 @@ $orderImages = $oiStmt->fetchAll(PDO::FETCH_ASSOC);
 
 // Handle Form Submission
 $errors = [];
+$fieldErrors = [];
+$initialDecision = ($_POST['decision'] ?? ($_GET['decision'] ?? 'accept')) === 'reject' ? 'reject' : 'accept';
+
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $action = trim($_POST['decision'] ?? '');
 
@@ -49,10 +52,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $notes = trim($_POST['tailor_notes'] ?? '');
 
         if ($estPrice <= 0) {
-            $errors[] = 'يرجى تحديد تكلفة أولية تقديرية معقولة للخياطة.';
+            $msg = 'يرجى تحديد تكلفة أولية تقديرية صحيحة للخياطة (أكبر من 0).';
+            $errors[] = $msg;
+            $fieldErrors['estimated_price'] = $msg;
         }
         if (empty($deliveryDate)) {
-            $errors[] = 'يرجى تحديد التاريخ المبدئي المتوقع للتسليم.';
+            $msg = 'يرجى تحديد التاريخ المبدئي المتوقع للتسليم.';
+            $errors[] = $msg;
+            $fieldErrors['delivery_date'] = $msg;
         }
 
         if (empty($errors)) {
@@ -98,7 +105,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $rejectionReason = trim($_POST['rejection_reason'] ?? '');
 
         if (empty($rejectionReason)) {
-            $errors[] = 'يرجى توضيح سبب الاعتذار عن تنفيذ الطلب لتنبيه العميلة.';
+            $msg = 'يرجى توضيح سبب الاعتذار عن تنفيذ الطلب لتنبيه العميلة.';
+            $errors[] = $msg;
+            $fieldErrors['rejection_reason'] = $msg;
         }
 
         if (empty($errors)) {
@@ -261,7 +270,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                     <div>
                         <strong style="color: #1E293B;"><i class="fas fa-scroll" style="color: var(--color-primary);"></i> مسار القماش المحدد:</strong>
                         <span style="color: #475569; margin-right: 0.35rem;">
-                            <?= ($order['fabric_source'] ?? '') === 'from_shop' ? 'شراء وتوريد القماش من متجر بالمنصة' : 'العميلة توفر القماش الخاص بها وتسلمه للخياط' ?>
+                            <?= ($order['fabric_source'] ?? '') === 'shop_purchase' ? 'شراء وتوريد القماش من متجر بالمنصة' : 'العميلة توفر القماش الخاص بها وتسلمه للخياط' ?>
                         </span>
                     </div>
                     <?php if (!empty($order['fabric_meters'])): ?>
@@ -282,37 +291,40 @@ require_once __DIR__ . '/includes/layout-start.php';
             </div>
             <div class="detail-panel-body" style="padding: 1.25rem;">
                 
-                <form method="POST" action="" id="decisionForm">
+                <form method="POST" action="" id="decisionForm"> <?= getCsrfField() ?>
                     
                     <!-- Radio Option Tabs -->
                     <div style="display: flex; gap: 1rem; margin-bottom: 1.25rem;">
-                        <label style="flex: 1; border: 2px solid #10B981; background: #ECFDF5; border-radius: 8px; padding: 0.85rem 1rem; cursor: pointer; display: flex; align-items: center; gap: 0.65rem;">
-                            <input type="radio" name="decision" value="accept" checked onchange="toggleDecisionView('accept')">
+                        <label style="flex: 1; border: 2px solid <?= $initialDecision === 'accept' ? '#10B981' : '#CBD5E1' ?>; background: <?= $initialDecision === 'accept' ? '#ECFDF5' : '#FFFFFF' ?>; border-radius: 8px; padding: 0.85rem 1rem; cursor: pointer; display: flex; align-items: center; gap: 0.65rem;">
+                            <input type="radio" name="decision" value="accept" <?= $initialDecision === 'accept' ? 'checked' : '' ?> onchange="toggleDecisionView('accept')">
                             <div>
                                 <strong style="color: #065F46; font-size: 0.95rem; display: block;">قبول الطلب مبدئياً</strong>
                                 <span style="color: #047857; font-size: 0.78rem;">الموافقة على تنفيذ الموديل وتحديد السعر المبدئي والموعد</span>
                             </div>
                         </label>
 
-                        <label style="flex: 1; border: 2px solid #CBD5E1; background: #FFFFFF; border-radius: 8px; padding: 0.85rem 1rem; cursor: pointer; display: flex; align-items: center; gap: 0.65rem;">
-                            <input type="radio" name="decision" value="reject" onchange="toggleDecisionView('reject')">
+                        <label style="flex: 1; border: 2px solid <?= $initialDecision === 'reject' ? '#DC2626' : '#CBD5E1' ?>; background: <?= $initialDecision === 'reject' ? '#FEF2F2' : '#FFFFFF' ?>; border-radius: 8px; padding: 0.85rem 1rem; cursor: pointer; display: flex; align-items: center; gap: 0.65rem;">
+                            <input type="radio" name="decision" value="reject" <?= $initialDecision === 'reject' ? 'checked' : '' ?> onchange="toggleDecisionView('reject')">
                             <div>
-                                <strong style="color: #991B1B; font-size: 0.95rem; display: block;">الاعتذار عن الطلب</strong>
+                                <strong style="color: #991B1B; font-size: 0.95rem; display: block;">الاعتذار عن الطلب (رفض)</strong>
                                 <span style="color: #64748B; font-size: 0.78rem;">عدم إمكانية التنفيذ مع إشعار العميلة بالسبب</span>
                             </div>
                         </label>
                     </div>
 
                     <!-- Acceptance Form Section -->
-                    <div id="acceptSection">
+                    <div id="acceptSection" style="display: <?= $initialDecision === 'accept' ? 'block' : 'none' ?>;">
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
                             <div>
                                 <label class="form-label" style="font-weight: 700; font-size: 0.85rem; color: #1E293B;">
-                                    التكلفة الأولية التقديرية للخياطة (ر.ي) <span style="color: #DC2626;">*</span>
+                                    التكلفة الأولية التقديرية للخياطة (<?= htmlspecialchars(appCurrency()) ?>) <span style="color: #DC2626;">*</span>
                                 </label>
-                                <input type="number" step="0.01" min="100" name="estimated_price" class="form-control" 
+                                <input type="number" step="0.01" min="100" name="estimated_price" class="form-control <?= isset($fieldErrors['estimated_price']) ? 'is-invalid' : '' ?>" 
                                        placeholder="مثال: 15000" 
-                                       value="<?= htmlspecialchars($_POST['estimated_price'] ?? ($order['design_base_price'] ?: '')) ?>" required>
+                                       value="<?= htmlspecialchars($_POST['estimated_price'] ?? ($order['design_base_price'] ?: '')) ?>" <?= $initialDecision === 'accept' ? 'required' : '' ?>>
+                                <?php if (isset($fieldErrors['estimated_price'])): ?>
+                                    <div class="field-error-text"><i class="fas fa-circle-exclamation"></i> <?= htmlspecialchars($fieldErrors['estimated_price']) ?></div>
+                                <?php endif; ?>
                                 <div style="font-size: 0.74rem; color: #64748B; margin-top: 0.25rem;">يمكن تعديل السعر النهائي وتثبيته بعد جلسة أخذ المقاسات.</div>
                             </div>
 
@@ -320,9 +332,12 @@ require_once __DIR__ . '/includes/layout-start.php';
                                 <label class="form-label" style="font-weight: 700; font-size: 0.85rem; color: #1E293B;">
                                     الموعد المبدئي المتوقع للتسليم <span style="color: #DC2626;">*</span>
                                 </label>
-                                <input type="date" name="delivery_date" class="form-control" 
+                                <input type="date" name="delivery_date" class="form-control <?= isset($fieldErrors['delivery_date']) ? 'is-invalid' : '' ?>" 
                                        min="<?= date('Y-m-d', strtotime('+1 day')) ?>"
-                                       value="<?= htmlspecialchars($_POST['delivery_date'] ?? ($order['delivery_date'] ?? date('Y-m-d', strtotime('+7 days')))) ?>" required>
+                                       value="<?= htmlspecialchars($_POST['delivery_date'] ?? ($order['delivery_date'] ?? date('Y-m-d', strtotime('+7 days')))) ?>" <?= $initialDecision === 'accept' ? 'required' : '' ?>>
+                                <?php if (isset($fieldErrors['delivery_date'])): ?>
+                                    <div class="field-error-text"><i class="fas fa-circle-exclamation"></i> <?= htmlspecialchars($fieldErrors['delivery_date']) ?></div>
+                                <?php endif; ?>
                                 <div style="font-size: 0.74rem; color: #64748B; margin-top: 0.25rem;">تاريخ إنجاز الفستان والجاهزية للتسليم.</div>
                             </div>
                         </div>
@@ -340,14 +355,17 @@ require_once __DIR__ . '/includes/layout-start.php';
                         </button>
                     </div>
 
-                    <!-- Rejection Form Section (Initially Hidden) -->
-                    <div id="rejectSection" style="display: none;">
+                    <!-- Rejection Form Section -->
+                    <div id="rejectSection" style="display: <?= $initialDecision === 'reject' ? 'block' : 'none' ?>;">
                         <div style="margin-bottom: 1.25rem;">
                             <label class="form-label" style="font-weight: 700; font-size: 0.85rem; color: #991B1B;">
                                 سبب الاعتذار عن الطلب <span style="color: #DC2626;">*</span>
                             </label>
-                            <textarea name="rejection_reason" id="rejectionReasonInput" class="form-control" rows="3" 
+                            <textarea name="rejection_reason" id="rejectionReasonInput" class="form-control <?= isset($fieldErrors['rejection_reason']) ? 'is-invalid' : '' ?>" rows="3" <?= $initialDecision === 'reject' ? 'required' : '' ?>
                                       placeholder="اكتبي سبب الاعتذار بلطف (مثلاً: نعتذر لازدحام جدول المواعيد خلال الفترة المطلوبة، أو لعدم توفر متطلبات هذا التطريز حالياً)..."><?= htmlspecialchars($_POST['rejection_reason'] ?? '') ?></textarea>
+                            <?php if (isset($fieldErrors['rejection_reason'])): ?>
+                                <div class="field-error-text"><i class="fas fa-circle-exclamation"></i> <?= htmlspecialchars($fieldErrors['rejection_reason']) ?></div>
+                            <?php endif; ?>
                             <div style="font-size: 0.74rem; color: #64748B; margin-top: 0.25rem;">سيظهر هذا السبب في حساب العميلة بوضوح.</div>
                         </div>
 

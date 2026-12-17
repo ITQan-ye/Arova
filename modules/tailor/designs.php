@@ -184,14 +184,14 @@ require_once __DIR__ . '/includes/layout-start.php';
                                     <a href="edit-design.php?id=<?= $d['id'] ?>" class="btn-icon-only btn-sm" title="تعديل التصميم">
                                         <i class="fas fa-pen-to-square"></i>
                                     </a>
-                                    <form method="POST" action="" style="display: inline;">
+                                    <form method="POST" action="" style="display: inline;"> <?= getCsrfField() ?>
                                         <input type="hidden" name="action" value="toggle_active">
                                         <input type="hidden" name="design_id" value="<?= $d['id'] ?>">
                                         <button type="submit" class="btn-icon-only btn-sm" title="<?= $d['is_active'] ? 'تعطيل العرض' : 'تفعيل العرض' ?>">
                                             <i class="fas fa-<?= $d['is_active'] ? 'eye-slash' : 'eye' ?>"></i>
                                         </button>
                                     </form>
-                                    <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف هذا التصميم نهائياً من قائمتكِ؟');">
+                                    <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف هذا التصميم نهائياً من قائمتكِ؟');"> <?= getCsrfField() ?>
                                         <input type="hidden" name="action" value="delete">
                                         <input type="hidden" name="design_id" value="<?= $d['id'] ?>">
                                         <button type="submit" class="btn-icon-only btn-sm btn-danger" title="حذف التصميم">

@@ -220,7 +220,7 @@ require_once __DIR__ . '/includes/layout-start.php';
         <button type="button" class="btn-icon-only" onclick="toggleNewAppointmentModal()" title="إغلاق"><i class="fas fa-xmark"></i></button>
     </div>
     <div class="detail-panel-body" style="padding: 1.25rem;">
-        <form method="POST" action="" id="newAppointmentForm">
+        <form method="POST" action="" id="newAppointmentForm"> <?= getCsrfField() ?>
             <input type="hidden" name="action" value="create_appointment">
 
             <div class="form-grid-3">
@@ -391,7 +391,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                             <td style="text-align: center;">
                                 <div style="display: flex; gap: 0.35rem; justify-content: center; align-items: center;">
                                     <?php if ($a['status'] === 'pending'): ?>
-                                        <form method="POST" action="" style="display: inline;">
+                                        <form method="POST" action="" style="display: inline;"> <?= getCsrfField() ?>
                                             <input type="hidden" name="appointment_id" value="<?= $a['id'] ?>">
                                             <input type="hidden" name="action" value="confirm">
                                             <button type="submit" class="btn-icon-only btn-sm btn-success" title="تأكيد الموعد">
@@ -404,7 +404,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                                         <a href="document-visit.php?order_id=<?= $a['order_id'] ?>&appointment_id=<?= $a['id'] ?>" class="btn-icon-only btn-sm btn-primary" title="توثيق المقاسات للزيارة">
                                             <i class="fas fa-ruler-combined"></i>
                                         </a>
-                                        <form method="POST" action="" style="display: inline;">
+                                        <form method="POST" action="" style="display: inline;"> <?= getCsrfField() ?>
                                             <input type="hidden" name="appointment_id" value="<?= $a['id'] ?>">
                                             <input type="hidden" name="action" value="complete">
                                             <button type="submit" class="btn-icon-only btn-sm btn-success" title="تسجيل اكتمال الزيارة">
@@ -414,7 +414,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                                     <?php endif; ?>
 
                                     <?php if ($a['status'] !== 'cancelled' && $a['status'] !== 'completed'): ?>
-                                        <form method="POST" action="" style="display: inline;" onsubmit="return confirm('هل تريدين إلغاء هذا الموعد؟');">
+                                        <form method="POST" action="" style="display: inline;" onsubmit="return confirm('هل تريدين إلغاء هذا الموعد؟');"> <?= getCsrfField() ?>
                                             <input type="hidden" name="appointment_id" value="<?= $a['id'] ?>">
                                             <input type="hidden" name="action" value="cancel">
                                             <button type="submit" class="btn-icon-only btn-sm" title="إلغاء الموعد">
@@ -423,7 +423,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                                         </form>
                                     <?php endif; ?>
 
-                                    <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف سجل الموعد نهائياً؟');">
+                                    <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف سجل الموعد نهائياً؟');"> <?= getCsrfField() ?>
                                         <input type="hidden" name="appointment_id" value="<?= $a['id'] ?>">
                                         <input type="hidden" name="action" value="delete">
                                         <button type="submit" class="btn-icon-only btn-sm btn-danger" title="حذف سجل الموعد">
@@ -480,7 +480,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                         توثيق المقاسات
                     </a>
                 <?php elseif ($a['status'] === 'pending'): ?>
-                    <form method="POST" action="" style="flex: 1;">
+                    <form method="POST" action="" style="flex: 1;"> <?= getCsrfField() ?>
                         <input type="hidden" name="appointment_id" value="<?= $a['id'] ?>">
                         <input type="hidden" name="action" value="confirm">
                         <button type="submit" class="btn btn-success btn-sm" style="width: 100%; font-size: 0.78rem;">

@@ -137,7 +137,7 @@ require_once __DIR__ . '/includes/layout-start.php';
             </div>
 
             <div class="detail-panel-body">
-                <form method="POST" action="" id="createComplaintForm">
+                <form method="POST" action="" id="createComplaintForm"> <?= getCsrfField() ?>
                     <div style="margin-bottom: 1rem;">
                         <label style="font-size: 0.82rem; font-weight: 700; color: #1E293B; margin-bottom: 0.35rem; display: block;">
                             الطلب المتعلق بالشكوى (اختياري)

@@ -4,36 +4,34 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    // 1. Sidebar Collapsible Accordion Groups
+    // 1. Sidebar Collapsible Accordion Groups (matches Tailor/Customer collapsed class)
     document.querySelectorAll('.nav-group-header').forEach(function(header) {
         header.addEventListener('click', function(e) {
             e.preventDefault();
             const group = this.closest('.nav-group');
             if (group) {
-                group.classList.toggle('open');
+                group.classList.toggle('collapsed');
             }
         });
     });
 
     // 2. Mobile Sidebar Toggle & Backdrop
-    const sidebar = document.getElementById('shopSidebar');
+    const sidebar = document.getElementById('shopSidebar') || document.querySelector('.sidebar');
     const toggleBtn = document.getElementById('sidebarToggle');
-    const closeBtn = document.getElementById('sidebarCloseBtn');
     const backdrop = document.getElementById('sidebarBackdrop');
 
-    function openSidebar() {
-        if (sidebar) sidebar.classList.add('show');
-        if (backdrop) backdrop.classList.add('show');
-    }
+    if (toggleBtn && sidebar && backdrop) {
+        toggleBtn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            sidebar.classList.toggle('show');
+            backdrop.classList.toggle('show');
+        });
 
-    function closeSidebar() {
-        if (sidebar) sidebar.classList.remove('show');
-        if (backdrop) backdrop.classList.remove('show');
+        backdrop.addEventListener('click', function() {
+            sidebar.classList.remove('show');
+            backdrop.classList.remove('show');
+        });
     }
-
-    if (toggleBtn) toggleBtn.addEventListener('click', openSidebar);
-    if (closeBtn) closeBtn.addEventListener('click', closeSidebar);
-    if (backdrop) backdrop.addEventListener('click', closeSidebar);
 
     // 3. User Profile Dropdown Toggle
     document.querySelectorAll('.user-dropdown-toggle').forEach(btn => {
@@ -66,6 +64,49 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
     });
+
+    // 5. Unified View Switcher Logic (Excel Table vs Responsive Cards)
+    const btnTable = document.getElementById('btnViewTable');
+    const btnCards = document.getElementById('btnViewCards');
+    const viewTable = document.getElementById('viewTableContainer');
+    const viewCards = document.getElementById('viewCardsContainer');
+
+    if (btnTable && btnCards && viewTable && viewCards) {
+        function setShopView(mode) {
+            if (mode === 'cards') {
+                viewTable.style.display = 'none';
+                viewCards.style.display = 'grid';
+                btnCards.classList.add('active');
+                btnTable.classList.remove('active');
+                localStorage.setItem('AROVA_shop_view_pref', 'cards');
+            } else {
+                viewTable.style.display = 'block';
+                viewCards.style.display = 'none';
+                btnTable.classList.add('active');
+                btnCards.classList.remove('active');
+                localStorage.setItem('AROVA_shop_view_pref', 'table');
+            }
+        }
+
+        btnTable.addEventListener('click', function() { setShopView('table'); });
+        btnCards.addEventListener('click', function() { setShopView('cards'); });
+
+        const savedView = localStorage.getItem('AROVA_shop_view_pref');
+        if (savedView === 'cards' || (window.innerWidth < 768 && !savedView)) {
+            setShopView('cards');
+        } else {
+            setShopView('table');
+        }
+    }
+
+    // 6. Auto-dismiss alerts after 5 seconds
+    setTimeout(function() {
+        document.querySelectorAll('.alert').forEach(function(el) {
+            el.style.transition = 'opacity 0.4s ease';
+            el.style.opacity = '0';
+            setTimeout(function() { el.remove(); }, 400);
+        });
+    }, 5000);
 });
 </script>
 
@@ -74,6 +115,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
 <!-- AROVA Centered Modal Dialogs System -->
 <script src="<?= htmlspecialchars(getBaseUrl('public/js/base/modal-dialogs.js')) ?>"></script>
+
+<!-- AROVA Inline Form Validation & Field Highlighting -->
+<script src="<?= htmlspecialchars(getBaseUrl('public/js/base/form-validation.js')) ?>"></script>
 
 <!-- AROVA Smart AI Assistant Widget -->
 <?php require_once ROOT_PATH . '/includes/ai-assistant-widget.php'; ?>

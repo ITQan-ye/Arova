@@ -24,11 +24,11 @@ $totalMetersStmt = $db->prepare("SELECT COALESCE(SUM(available_meters), 0) FROM 
 $totalMetersStmt->execute([$shopId]);
 $totalMeters = (float)$totalMetersStmt->fetchColumn();
 
-$supplyRequestsStmt = $db->prepare("SELECT COUNT(*) FROM order_fabrics WHERE shop_id = ? AND status IN ('requested', 'pending', 'confirmed')");
+$supplyRequestsStmt = $db->prepare("SELECT COUNT(*) FROM order_fabrics WHERE shop_id = ? AND is_active = 1 AND status IN ('awaiting_shop_review', 'awaiting_payment', 'paid', 'preparing', 'ready')");
 $supplyRequestsStmt->execute([$shopId]);
 $supplyRequestsCount = (int)$supplyRequestsStmt->fetchColumn();
 
-$deliveredOrdersStmt = $db->prepare("SELECT COUNT(*) FROM order_fabrics WHERE shop_id = ? AND status = 'delivered'");
+$deliveredOrdersStmt = $db->prepare("SELECT COUNT(*) FROM order_fabrics WHERE shop_id = ? AND status IN ('sent_to_tailor', 'received_by_tailor')");
 $deliveredOrdersStmt->execute([$shopId]);
 $deliveredOrdersCount = (int)$deliveredOrdersStmt->fetchColumn();
 
@@ -61,10 +61,10 @@ $statusStmt = $db->prepare("
 $statusStmt->execute([$shopId]);
 $statusRows = $statusStmt->fetchAll(PDO::FETCH_KEY_PAIR);
 
-$chartPending = (int)($statusRows['requested'] ?? 0) + (int)($statusRows['pending'] ?? 0);
-$chartConfirmed = (int)($statusRows['confirmed'] ?? 0) + (int)($statusRows['ready_for_pickup'] ?? 0);
-$chartDelivered = (int)($statusRows['delivered'] ?? 0);
-$chartCancelled = (int)($statusRows['cancelled'] ?? 0) + (int)($statusRows['rejected'] ?? 0);
+$chartPending = (int)($statusRows['awaiting_shop_review'] ?? 0) + (int)($statusRows['awaiting_payment'] ?? 0);
+$chartConfirmed = (int)($statusRows['paid'] ?? 0) + (int)($statusRows['preparing'] ?? 0) + (int)($statusRows['ready'] ?? 0) + (int)($statusRows['sent_to_tailor'] ?? 0);
+$chartDelivered = (int)($statusRows['received_by_tailor'] ?? 0);
+$chartCancelled = (int)($statusRows['cancelled'] ?? 0) + (int)($statusRows['rejected_by_tailor'] ?? 0) + (int)($statusRows['replaced'] ?? 0);
 
 // 4. Fabric Types Stock for Bar Chart
 $typesStmt = $db->prepare("
@@ -86,8 +86,8 @@ foreach ($typesRows as $tr) {
     $barData[] = (float)$tr['total_meters'];
 }
 if (empty($barLabels)) {
-    $barLabels = ['حرير طبيعي', 'شيفون فرنسي', 'كريب إيطالي', 'مخمل ملكي', 'دانتيل مطرز'];
-    $barData = [45, 60, 35, 20, 15];
+    $barLabels = ['لا توجد أصناف مضافة'];
+    $barData = [0];
 }
 
 $pageActions = '
@@ -200,17 +200,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                             <td><strong><?= number_format((float)$ro['meters_ordered'], 1) ?> م</strong></td>
                             <td><strong style="color: #059669;"><?= formatPrice((float)$ro['total_price']) ?></strong></td>
                             <td>
-                                <?php if ($ro['status'] === 'delivered'): ?>
-                                    <span style="color: #059669; font-weight: 700;">تم التسليم</span>
-                                <?php elseif ($ro['status'] === 'ready_for_pickup'): ?>
-                                    <span style="color: #0284C7; font-weight: 700;">جاهز للاستلام</span>
-                                <?php elseif ($ro['status'] === 'confirmed'): ?>
-                                    <span style="color: #1E40AF; font-weight: 700;">مؤكد وقيد التجهيز</span>
-                                <?php elseif ($ro['status'] === 'requested'): ?>
-                                    <span style="color: #D97706; font-weight: 700;">جديد وبانتظار التجهيز</span>
-                                <?php else: ?>
-                                    <span style="color: #64748B;"><?= htmlspecialchars($ro['status']) ?></span>
-                                <?php endif; ?>
+                                <?= renderUnifiedFabricStatus($ro['status']) ?>
                             </td>
                             <td><span style="font-size: 0.74rem; color: #64748B;"><?= date('Y-m-d H:i', strtotime($ro['created_at'])) ?></span></td>
                             <td style="text-align: center;">
@@ -234,9 +224,9 @@ document.addEventListener('DOMContentLoaded', function() {
         new Chart(ctxStatus, {
             type: 'doughnut',
             data: {
-                labels: ['بانتظار التجهيز', 'مؤكد وجاهز', 'تم التسليم للخياط', 'ملغي'],
+                labels: ['بانتظار التجهيز', 'مؤكد وجاهز', 'تم التسليم للخياط', 'ملغي / مرفوض'],
                 datasets: [{
-                    data: [<?= $chartPending ?: 3 ?>, <?= $chartConfirmed ?: 2 ?>, <?= $chartDelivered ?: 8 ?>, <?= $chartCancelled ?: 1 ?>],
+                    data: [<?= $chartPending ?>, <?= $chartConfirmed ?>, <?= $chartDelivered ?>, <?= $chartCancelled ?>],
                     backgroundColor: ['#D97706', '#0284C7', '#059669', '#94A3B8'],
                     borderWidth: 2,
                     borderColor: '#FFFFFF'

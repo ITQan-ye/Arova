@@ -27,23 +27,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $description = trim($_POST['description'] ?? '');
 
         $imageName = null;
-        if (isset($_FILES['portfolio_image']) && $_FILES['portfolio_image']['error'] === UPLOAD_ERR_OK) {
-            $file = $_FILES['portfolio_image'];
-            $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-            if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp'])) {
-                $uploadDir = ROOT_PATH . '/uploads/portfolios/';
-                if (!is_dir($uploadDir)) {
-                    mkdir($uploadDir, 0755, true);
-                }
-                $pubDir = ROOT_PATH . '/public/uploads/portfolios/';
-                if (!is_dir($pubDir)) {
-                    mkdir($pubDir, 0755, true);
-                }
-
-                $imageName = 'port_' . time() . '_' . uniqid() . '.' . $ext;
-                if (move_uploaded_file($file['tmp_name'], $uploadDir . $imageName)) {
-                    @copy($uploadDir . $imageName, $pubDir . $imageName);
-                }
+        $uploadErrMsg = '';
+        if (isset($_FILES['portfolio_image']) && $_FILES['portfolio_image']['error'] !== UPLOAD_ERR_NO_FILE) {
+            $upRes = uploadValidatedImage($_FILES['portfolio_image'], 'portfolios', 'port', 5, true);
+            if ($upRes['success']) {
+                $imageName = $upRes['filename'];
+            } else {
+                $uploadErrMsg = $upRes['error'];
             }
         }
 
@@ -52,36 +42,31 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $ins->execute([$tailorId, $title, $category, $description, $imageName]);
             $newPortfolioId = (int)$db->lastInsertId();
 
-            // Handle Multiple Gallery Images
+            // Handle Multiple Gallery Images (MIME + getimagesize verified)
             if (!empty($_FILES['gallery_images']['name'][0])) {
                 $gFiles = $_FILES['gallery_images'];
-                $uploadDir = ROOT_PATH . '/uploads/portfolios/';
-                if (!is_dir($uploadDir)) {
-                    mkdir($uploadDir, 0755, true);
-                }
-                $pubDir = ROOT_PATH . '/public/uploads/portfolios/';
-                if (!is_dir($pubDir)) {
-                    mkdir($pubDir, 0755, true);
-                }
-
                 for ($i = 0; $i < count($gFiles['name']); $i++) {
-                    if ($gFiles['error'][$i] === UPLOAD_ERR_OK) {
-                        $gExt = strtolower(pathinfo($gFiles['name'][$i], PATHINFO_EXTENSION));
-                        if (in_array($gExt, ['jpg', 'jpeg', 'png', 'webp'])) {
-                            $gName = 'port_gal_' . time() . '_' . uniqid() . '_' . $i . '.' . $gExt;
-                            if (move_uploaded_file($gFiles['tmp_name'][$i], $uploadDir . $gName)) {
-                                @copy($uploadDir . $gName, $pubDir . $gName);
-                                $insGal = $db->prepare("INSERT INTO portfolio_images (portfolio_id, image_path, caption) VALUES (?, ?, ?)");
-                                $insGal->execute([$newPortfolioId, $gName, 'تفاصيل وزوايا العمل']);
-                            }
-                        }
+                    if (($gFiles['error'][$i] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+                        continue;
+                    }
+                    $singleFile = [
+                        'name'     => $gFiles['name'][$i],
+                        'type'     => $gFiles['type'][$i],
+                        'tmp_name' => $gFiles['tmp_name'][$i],
+                        'error'    => $gFiles['error'][$i],
+                        'size'     => $gFiles['size'][$i],
+                    ];
+                    $gRes = uploadValidatedImage($singleFile, 'portfolios', 'port_gal_' . $i, 5, true);
+                    if ($gRes['success']) {
+                        $insGal = $db->prepare("INSERT INTO portfolio_images (portfolio_id, image_path, caption) VALUES (?, ?, ?)");
+                        $insGal->execute([$newPortfolioId, $gRes['filename'], 'تفاصيل وزوايا العمل']);
                     }
                 }
             }
 
             $_SESSION['flash_success'] = 'تمت إضافة العمل إلى معرض أعمالكِ بنجاح!';
         } else {
-            $_SESSION['flash_error'] = 'يرجى إدخال عنوان العمل ورفع صورته الرئيسية.';
+            $_SESSION['flash_error'] = $uploadErrMsg ?: 'يرجى إدخال عنوان العمل ورفع صورته الرئيسية.';
         }
         header("Location: portfolio.php");
         exit;
@@ -166,7 +151,7 @@ require_once __DIR__ . '/includes/layout-start.php';
         <button type="button" class="btn-icon-only" onclick="toggleAddPortfolioForm()" title="إغلاق"><i class="fas fa-xmark"></i></button>
     </div>
     <div class="detail-panel-body" style="padding: 1.25rem;">
-        <form method="POST" action="" enctype="multipart/form-data" id="addPortfolioForm">
+        <form method="POST" action="" enctype="multipart/form-data" id="addPortfolioForm"> <?= getCsrfField() ?>
             <input type="hidden" name="action" value="add_portfolio">
 
             <div class="form-grid-3">
@@ -324,7 +309,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                                 <span style="font-size: 0.78rem; color: #94A3B8;"><?= date('Y-m-d', strtotime($pi['created_at'])) ?></span>
                             </td>
                             <td style="text-align: center;">
-                                <form method="POST" action="" onsubmit="return confirm('تأكيد حذف هذا العمل نهائياً من المعرض؟');" style="display: inline;">
+                                <form method="POST" action="" onsubmit="return confirm('تأكيد حذف هذا العمل نهائياً من المعرض؟');" style="display: inline;"> <?= getCsrfField() ?>
                                     <input type="hidden" name="action" value="delete_portfolio">
                                     <input type="hidden" name="portfolio_id" value="<?= $pi['id'] ?>">
                                     <button type="submit" class="btn-icon-only btn-sm btn-danger" title="حذف العمل من المعرض">
@@ -360,7 +345,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                 <?php endif; ?>
                 <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #F1F5F9; padding-top: 0.65rem; margin-top: auto;">
                     <span style="font-size: 0.74rem; color: #94A3B8;"><?= date('Y-m-d', strtotime($pi['created_at'])) ?></span>
-                    <form method="POST" action="" onsubmit="return confirm('تأكيد حذف هذا العمل نهائياً من المعرض؟');" style="margin: 0;">
+                    <form method="POST" action="" onsubmit="return confirm('تأكيد حذف هذا العمل نهائياً من المعرض؟');" style="margin: 0;"> <?= getCsrfField() ?>
                         <input type="hidden" name="action" value="delete_portfolio">
                         <input type="hidden" name="portfolio_id" value="<?= $pi['id'] ?>">
                         <button type="submit" class="btn btn-outline-secondary btn-sm" style="font-size: 0.74rem; padding: 0.2rem 0.5rem; color: #DC2626; border-color: #FECACA;">

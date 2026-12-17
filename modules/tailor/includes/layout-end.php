@@ -116,6 +116,9 @@ document.addEventListener('DOMContentLoaded', function() {
 <!-- AROVA Centered Modal Dialogs System -->
 <script src="<?= htmlspecialchars(getBaseUrl('public/js/base/modal-dialogs.js')) ?>"></script>
 
+<!-- AROVA Inline Form Validation & Field Highlighting -->
+<script src="<?= htmlspecialchars(getBaseUrl('public/js/base/form-validation.js')) ?>"></script>
+
 <!-- AROVA Smart AI Assistant Widget -->
 <?php require_once ROOT_PATH . '/includes/ai-assistant-widget.php'; ?>
 

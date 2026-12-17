@@ -166,7 +166,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                                         <i class="fas fa-pen-to-square"></i>
                                     </a>
                                     <!-- Delete Customer Button -->
-                                    <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف حساب العميلة نهائياً؟');">
+                                    <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف حساب العميلة نهائياً؟');"> <?= getCsrfField() ?>
                                         <input type="hidden" name="action" value="delete_customer">
                                         <input type="hidden" name="customer_id" value="<?= $c['id'] ?>">
                                         <button type="submit" class="btn-icon-only" style="width: 28px; height: 28px; font-size: 0.75rem; color: #DC2626;" title="حذف نهائي">

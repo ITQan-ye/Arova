@@ -44,7 +44,7 @@ $pageActions = '
             <button type="button" id="btnViewTable" class="btn btn-sm active" title="عرض جدول تفصيلي" style="padding: 0.35rem 0.55rem; border: none; border-radius: 0; background: #FFFFFF; color: #475569; font-size: 0.8rem;">
                 <i class="fas fa-table-cells"></i>
             </button>
-            <button type="button" id="btnViewCards" class="btn btn-sm" title="عرض بطاقات مرئية" style="padding: 0.35rem 0.55rem; border: none; border-radius: 0; background: #FFFFFF; color: #475569; border-right: 1px solid #CBD5E1; font-size: 0.8rem;">
+            <button type="button" id="btnViewCards" class="btn btn-sm" title="عرض بطاقات مرئية" style="padding: 0.35rem 0.55rem; border: none; border-radius: 0; background: #FFFFFF; color: #475569; font-size: 0.8rem;">
                 <i class="fas fa-grip-vertical"></i>
             </button>
         </div>
@@ -225,7 +225,7 @@ $tailorsList = $db->query("SELECT id, shop_name FROM tailors ORDER BY shop_name 
                                     <?= renderOrderStatusBadge($o['status']) ?>
                                 </td>
                                 <td style="padding: 0.75rem 1rem; font-size: 0.85rem; color: #475569;">
-                                    <?= renderExecutionStageLabel($o['execution_stage']) ?>
+                                    <?= renderOrderExecutionCell($o['status'], $o['execution_stage']) ?>
                                 </td>
                                 <td style="padding: 0.75rem 1rem; font-weight: 700; color: #0F172A;">
                                     <?= $o['tailoring_price'] > 0 ? formatPrice($o['tailoring_price']) : 'قيد التسعير' ?>
@@ -235,6 +235,11 @@ $tailorsList = $db->query("SELECT id, shop_name FROM tailors ORDER BY shop_name 
                                 </td>
                                 <td style="padding: 0.75rem 1rem; text-align: center;">
                                     <div style="display: inline-flex; gap: 0.35rem; align-items: center; justify-content: center;" onclick="event.stopPropagation();">
+                                        <?php if (in_array($o['status'], ['rejected', 'cancelled'], true)): ?>
+                                            <a href="<?= htmlspecialchars(getBaseUrl('modules/customer/create-order.php?reorder_id=' . $o['id'])) ?>" class="btn-icon-only btn-sm btn-primary" title="إعادة الطلب واختيار خياط آخر">
+                                                <i class="fas fa-rotate-right"></i>
+                                            </a>
+                                        <?php endif; ?>
                                         <a href="<?= htmlspecialchars(getBaseUrl('modules/customer/order-details.php?id=' . $o['id'])) ?>" class="btn-icon-only btn-sm" title="عرض التفاصيل">
                                             <i class="fas fa-file-invoice"></i>
                                         </a>
@@ -246,7 +251,7 @@ $tailorsList = $db->query("SELECT id, shop_name FROM tailors ORDER BY shop_name 
                                                 <i class="fas fa-check-double"></i>
                                             </a>
                                         <?php endif; ?>
-                                        <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف الطلب <?= htmlspecialchars($o['order_number']) ?> نهائياً؟');">
+                                        <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف الطلب <?= htmlspecialchars($o['order_number']) ?> نهائياً؟');"> <?= getCsrfField() ?>
                                             <input type="hidden" name="action" value="delete_order">
                                             <input type="hidden" name="order_id" value="<?= $o['id'] ?>">
                                             <button type="submit" class="btn-icon-only btn-sm btn-danger" title="حذف الطلب">
@@ -280,7 +285,7 @@ $tailorsList = $db->query("SELECT id, shop_name FROM tailors ORDER BY shop_name 
                             </div>
                             <div style="font-size: 0.85rem; color: #64748B; display: flex; align-items: center; gap: 0.4rem;">
                                 <i class="fas fa-layer-group"></i>
-                                <span>المرحلة: <?= renderExecutionStageLabel($o['execution_stage']) ?></span>
+                                <span>الحالة / المرحلة: <?= renderOrderExecutionCell($o['status'], $o['execution_stage']) ?></span>
                             </div>
                             <div style="font-size: 0.85rem; color: #64748B; display: flex; align-items: center; gap: 0.4rem;">
                                 <i class="fas fa-money-bill-wave"></i>
@@ -291,6 +296,11 @@ $tailorsList = $db->query("SELECT id, shop_name FROM tailors ORDER BY shop_name 
                             </div>
                         </div>
                         <div class="card-footer">
+                            <?php if (in_array($o['status'], ['rejected', 'cancelled'], true)): ?>
+                                <a href="<?= htmlspecialchars(getBaseUrl('modules/customer/create-order.php?reorder_id=' . $o['id'])) ?>" class="btn btn-sm btn-primary" style="font-size: 0.8rem;">
+                                    <i class="fas fa-rotate-right"></i> إعادة الطلب
+                                </a>
+                            <?php endif; ?>
                             <a href="<?= htmlspecialchars(getBaseUrl('modules/customer/order-details.php?id=' . $o['id'])) ?>" class="btn btn-sm btn-outline-secondary" style="font-size: 0.8rem;">
                                 <i class="fas fa-eye"></i> التفاصيل
                             </a>

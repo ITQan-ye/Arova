@@ -75,23 +75,23 @@ $breadcrumbs = [
 
 $pageActions = '
     <a href="add-fabric.php" class="btn-icon-only btn-primary" title="إضافة قماش جديد"><i class="fas fa-plus"></i></a>
-    <div class="view-switch-btn-group">
-        <button type="button" class="btn-icon-only active" id="btnViewTable" title="عرض جدول"><i class="fas fa-table-list"></i></button>
-        <button type="button" class="btn-icon-only" id="btnViewCards" title="عرض بطاقات"><i class="fas fa-grip"></i></button>
-    </div>
     <a href="fabrics.php" class="btn-icon-only" title="تحديث القائمة"><i class="fas fa-arrows-rotate"></i></a>
 ';
 
 require_once __DIR__ . '/includes/layout-start.php';
 ?>
 
-<!-- Filter Toolbar -->
-<div class="toolbar" style="margin-bottom: 1.25rem;">
-    <div class="toolbar-right">
-        <form method="GET" action="" style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-            <input type="text" name="search" class="form-control" placeholder="بحث باسم القماش، النوع، أو اللون..." value="<?= htmlspecialchars($search) ?>" style="min-width: 240px;">
-            
-            <select name="category_id" class="form-control" style="min-width: 170px;">
+<!-- Toolbar: Filter and View Mode Switcher -->
+<div class="detail-panel" style="padding: 0.75rem 1rem; margin-bottom: 1.25rem;">
+    <form method="GET" action="" style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+        <div style="flex: 1; min-width: 220px; position: relative;">
+            <i class="fas fa-search" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #94A3B8; font-size: 0.85rem;"></i>
+            <input type="text" name="search" class="form-control" placeholder="ابحث باسم القماش، النوع، أو اللون..."
+                   value="<?= htmlspecialchars($search) ?>" style="padding-right: 32px;">
+        </div>
+
+        <div style="width: 170px;">
+            <select name="category_id" class="form-control" onchange="this.form.submit()">
                 <option value="">كافة التصنيفات</option>
                 <?php foreach ($categories as $cat): ?>
                     <option value="<?= $cat['id'] ?>" <?= $catFilter === (int)$cat['id'] ? 'selected' : '' ?>>
@@ -99,23 +99,35 @@ require_once __DIR__ . '/includes/layout-start.php';
                     </option>
                 <?php endforeach; ?>
             </select>
+        </div>
 
-            <select name="is_available" class="form-control" style="min-width: 150px;">
+        <div style="width: 170px;">
+            <select name="is_available" class="form-control" onchange="this.form.submit()">
                 <option value="">كافة الحالات</option>
                 <option value="1" <?= $availFilter === '1' ? 'selected' : '' ?>>متاح للطلب</option>
                 <option value="0" <?= $availFilter === '0' ? 'selected' : '' ?>>غير متاح / نفد</option>
             </select>
+        </div>
 
-            <button type="submit" class="btn-icon-only" title="تصفية"><i class="fas fa-filter"></i></button>
-            <?php if ($search !== '' || $catFilter > 0 || $availFilter !== ''): ?>
-                <a href="fabrics.php" class="btn-icon-only btn-filter-reset" title="إلغاء التصفية"><i class="fas fa-xmark"></i></a>
-            <?php endif; ?>
-        </form>
-    </div>
+        <button type="submit" class="btn-icon-only" title="بحث"><i class="fas fa-search"></i></button>
+        <?php if ($search !== '' || $catFilter > 0 || $availFilter !== ''): ?>
+            <a href="fabrics.php" class="btn-icon-only" title="إلغاء التصفية"><i class="fas fa-xmark"></i></a>
+        <?php endif; ?>
+
+        <!-- Table vs Cards Switcher -->
+        <div class="view-switcher" style="display: inline-flex; border: 1px solid #CBD5E1; border-radius: 6px; overflow: hidden; margin-right: auto;">
+            <button type="button" class="btn btn-sm active" id="btnViewTable" title="عرض جدول Excel" style="padding: 0.35rem 0.65rem; border: none; border-radius: 0; background: #FFFFFF; color: #475569; cursor: pointer;">
+                <i class="fas fa-table-list"></i>
+            </button>
+            <button type="button" class="btn btn-sm" id="btnViewCards" title="عرض بطاقات تفاعلية" style="padding: 0.35rem 0.65rem; border: none; border-radius: 0; background: #F8FAFC; color: #94A3B8; cursor: pointer;">
+                <i class="fas fa-grip"></i>
+            </button>
+        </div>
+    </form>
 </div>
 
 <!-- Container 1: Table View -->
-<div id="viewTableContainer" style="display: block;">
+<div id="viewTableContainer" class="detail-panel" style="padding: 0; overflow: hidden; margin-bottom: 1.5rem;">
     <div class="table-responsive">
         <table class="table-excel">
             <thead>
@@ -173,7 +185,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                                     <a href="edit-fabric.php?id=<?= $f['id'] ?>" class="btn-icon-only btn-sm" title="تعديل تفاصيل القماش">
                                         <i class="fas fa-pen-to-square"></i>
                                     </a>
-                                    <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف هذا القماش نهائياً من متجرك؟');">
+                                    <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف هذا القماش نهائياً من متجرك؟');"> <?= getCsrfField() ?>
                                         <input type="hidden" name="action" value="delete_fabric">
                                         <input type="hidden" name="fabric_id" value="<?= $f['id'] ?>">
                                         <button type="submit" class="btn-icon-only btn-sm btn-danger" title="حذف القماش">
@@ -191,8 +203,12 @@ require_once __DIR__ . '/includes/layout-start.php';
 </div>
 
 <!-- Container 2: Cards Grid View -->
-<div id="viewCardsContainer" style="display: none;">
-    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.15rem;">
+<div id="viewCardsContainer" style="display: none; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.15rem;">
+    <?php if (empty($fabrics)): ?>
+        <div class="detail-panel" style="grid-column: 1 / -1; text-align: center; padding: 2.5rem; color: #94A3B8;">
+            لا توجد أقمشة مدرجة تطابق معايير البحث.
+        </div>
+    <?php else: ?>
         <?php foreach ($fabrics as $f): ?>
             <div class="detail-panel" style="display: flex; flex-direction: column; overflow: hidden;">
                 <div style="height: 160px; background: #F1F5F9; position: relative;">
@@ -220,52 +236,27 @@ require_once __DIR__ . '/includes/layout-start.php';
                         </strong>
                     </div>
                 </div>
-                <div style="padding: 0.75rem 1rem; background: #F8FAFC; border-top: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center;">
-                    <a href="edit-fabric.php?id=<?= $f['id'] ?>" class="btn btn-primary btn-sm" style="font-size: 0.78rem;">
-                        <i class="fas fa-pen-to-square"></i> تعديل
-                    </a>
-                    <form method="POST" action="" onsubmit="return confirm('تأكيد حذف هذا القماش نهائياً؟');" style="margin: 0;">
-                        <input type="hidden" name="action" value="delete_fabric">
-                        <input type="hidden" name="fabric_id" value="<?= $f['id'] ?>">
-                        <button type="submit" class="btn btn-outline-danger btn-sm" style="font-size: 0.78rem;">
-                            <i class="fas fa-trash-can"></i> حذف
-                        </button>
-                    </form>
+                <div style="padding: 0.65rem 1rem; background: #F8FAFC; border-top: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center;">
+                    <span style="font-size: 0.74rem; font-weight: 700; color: <?= ($f['is_available'] && (float)$f['available_meters'] > 0) ? '#059669' : '#DC2626' ?>;">
+                        <?= ($f['is_available'] && (float)$f['available_meters'] > 0) ? 'متاح للطلب' : 'غير متاح / نفد' ?>
+                    </span>
+                    <div style="display: inline-flex; gap: 0.35rem;">
+                        <a href="edit-fabric.php?id=<?= $f['id'] ?>" class="btn-icon-only btn-sm" title="تعديل تفاصيل القماش">
+                            <i class="fas fa-pen-to-square"></i>
+                        </a>
+                        <form method="POST" action="" onsubmit="return confirm('تأكيد حذف هذا القماش نهائياً؟');" style="margin: 0;"> <?= getCsrfField() ?>
+                            <input type="hidden" name="action" value="delete_fabric">
+                            <input type="hidden" name="fabric_id" value="<?= $f['id'] ?>">
+                            <button type="submit" class="btn-icon-only btn-sm btn-danger" title="حذف القماش">
+                                <i class="fas fa-trash-can"></i>
+                            </button>
+                        </form>
+                    </div>
                 </div>
             </div>
         <?php endforeach; ?>
-    </div>
+    <?php endif; ?>
 </div>
-
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    const btnTable = document.getElementById('btnViewTable');
-    const btnCards = document.getElementById('btnViewCards');
-    const tableContainer = document.getElementById('viewTableContainer');
-    const cardsContainer = document.getElementById('viewCardsContainer');
-
-    function applyView(mode) {
-        if (mode === 'cards') {
-            tableContainer.style.display = 'none';
-            cardsContainer.style.display = 'block';
-            btnCards.classList.add('active');
-            btnTable.classList.remove('active');
-        } else {
-            tableContainer.style.display = 'block';
-            cardsContainer.style.display = 'none';
-            btnTable.classList.add('active');
-            btnCards.classList.remove('active');
-        }
-        localStorage.setItem('AROVA_shop_fabrics_view', mode);
-    }
-
-    const saved = localStorage.getItem('AROVA_shop_fabrics_view') || 'table';
-    applyView(saved);
-
-    if (btnTable) btnTable.addEventListener('click', () => applyView('table'));
-    if (btnCards) btnCards.addEventListener('click', () => applyView('cards'));
-});
-</script>
 
 <?php require_once __DIR__ . '/includes/layout-end.php'; ?>
 

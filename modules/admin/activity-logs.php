@@ -144,7 +144,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                                 <span style="font-size: 0.74rem; color: #64748B;"><?= date('Y-m-d H:i:s', strtotime($l['created_at'])) ?></span>
                             </td>
                             <td style="text-align: center;">
-                                <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف سجل التدقيق هذا؟');">
+                                <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف سجل التدقيق هذا؟');"> <?= getCsrfField() ?>
                                     <input type="hidden" name="action" value="delete_log">
                                     <input type="hidden" name="log_id" value="<?= $l['id'] ?>">
                                     <button type="submit" class="btn-icon-only" style="width: 28px; height: 28px; font-size: 0.75rem; color: #DC2626;" title="حذف السجل">

@@ -10,10 +10,17 @@ require_once __DIR__ . '/../../../config/app.php';
 require_once __DIR__ . '/../../../config/database.php';
 require_once __DIR__ . '/../../../includes/auth.php';
 require_once __DIR__ . '/../../../includes/permissions.php';
+require_once __DIR__ . '/../../../includes/csrf.php';
+require_once __DIR__ . '/../../../includes/validation.php';
 require_once __DIR__ . '/../../../includes/admin-helpers.php';
+require_once __DIR__ . '/../../../includes/fabric-status-helpers.php';
 
 // Strict Role Guard
 requireRole(ROLE_FABRIC_SHOP);
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    requireValidCsrf();
+}
 
 $currentUser = getCurrentUser();
 $db = getDBConnection();
@@ -45,8 +52,11 @@ try {
 // Pending Supply Requests Count
 $pendingSupplyRequests = 0;
 try {
-    $srStmt = $db->prepare("SELECT COUNT(*) FROM order_fabrics WHERE shop_id = ? AND status IN ('requested', 'pending', 'confirmed')");
-    $srStmt->execute([$shopId]);
+    $placeholders = implode(',', array_fill(0, count(UNIFIED_FABRIC_PENDING_SHOP_STATUSES), '?'));
+    $srStmt = $db->prepare("SELECT COUNT(*) FROM order_fabrics WHERE shop_id = ? AND is_active = 1 AND status IN ({$placeholders})");
+    $srStmt->execute(array_merge([$shopId], UNIFIED_FABRIC_PENDING_SHOP_STATUSES));
     $pendingSupplyRequests = (int)$srStmt->fetchColumn();
-} catch (PDOException $e) {}
+} catch (PDOException $e) {
+    error_log("[AVORA Fabric Shop Bootstrap] " . $e->getMessage());
+}
 

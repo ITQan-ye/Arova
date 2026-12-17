@@ -112,7 +112,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                 هل استلمتِ قطعة <strong><?= htmlspecialchars($order['item_type']) ?></strong> من الخياط <strong><?= htmlspecialchars($order['tailor_name']) ?></strong> وكانت مطابقة تماماً للمواصفات والقياسات المتفق عليها؟
             </p>
 
-            <form method="POST" action="">
+            <form method="POST" action=""> <?= getCsrfField() ?>
                 <div style="display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap;">
                     <a href="order-details.php?id=<?= $orderId ?>" class="btn btn-outline-secondary">
                         إلغاء والعودة للطلب

@@ -47,8 +47,16 @@ if ($search !== '') {
 }
 
 if ($statusFilter !== '') {
-    $sql .= " AND of.status = ?";
-    $params[] = $statusFilter;
+    if ($statusFilter === 'awaiting_shop_review') {
+        $sql .= " AND of.status IN ('awaiting_shop_review', 'awaiting_payment')";
+    } elseif ($statusFilter === 'in_progress' || $statusFilter === 'sent_to_tailor') {
+        $sql .= " AND of.status IN ('paid', 'preparing', 'ready', 'sent_to_tailor')";
+    } elseif ($statusFilter === 'closed') {
+        $sql .= " AND of.status IN ('rejected_by_tailor', 'cancelled', 'replaced')";
+    } else {
+        $sql .= " AND of.status = ?";
+        $params[] = $statusFilter;
+    }
 }
 
 $sql .= " ORDER BY of.id DESC";
@@ -63,9 +71,10 @@ $cStmt->execute([$shopId]);
 $statusCounts = $cStmt->fetchAll(PDO::FETCH_KEY_PAIR);
 
 $countAll = array_sum($statusCounts);
-$countRequested = (int)($statusCounts['requested'] ?? 0);
-$countConfirmed = (int)($statusCounts['confirmed'] ?? 0) + (int)($statusCounts['ready_for_pickup'] ?? 0);
-$countDelivered = (int)($statusCounts['delivered'] ?? 0);
+$countRequested = (int)($statusCounts['awaiting_shop_review'] ?? 0) + (int)($statusCounts['awaiting_payment'] ?? 0);
+$countConfirmed = (int)($statusCounts['paid'] ?? 0) + (int)($statusCounts['preparing'] ?? 0) + (int)($statusCounts['ready'] ?? 0) + (int)($statusCounts['sent_to_tailor'] ?? 0);
+$countDelivered = (int)($statusCounts['received_by_tailor'] ?? 0);
+$countClosed = (int)($statusCounts['rejected_by_tailor'] ?? 0) + (int)($statusCounts['cancelled'] ?? 0) + (int)($statusCounts['replaced'] ?? 0);
 
 $activeMenu = 'orders';
 $pageTitle = 'طلبات توريد وتسليم الأقمشة';
@@ -76,10 +85,7 @@ $breadcrumbs = [
 ];
 
 $pageActions = '
-    <div class="view-switch-btn-group">
-        <button type="button" class="btn-icon-only active" id="btnViewTable" title="عرض جدول"><i class="fas fa-table-list"></i></button>
-        <button type="button" class="btn-icon-only" id="btnViewCards" title="عرض بطاقات"><i class="fas fa-grip"></i></button>
-    </div>
+    <a href="orders.php?status=awaiting_shop_review" class="btn-icon-only btn-primary" title="طلبات بانتظار المراجعة (' . $countRequested . ')"><i class="fas fa-inbox"></i></a>
     <a href="orders.php" class="btn-icon-only" title="تحديث القائمة"><i class="fas fa-arrows-rotate"></i></a>
 ';
 
@@ -92,39 +98,63 @@ require_once __DIR__ . '/includes/layout-start.php';
         <span>كافة الطلبات</span>
         <span class="tab-badge"><?= $countAll ?></span>
     </a>
-    <a href="orders.php?status=requested" class="tab-item <?= $statusFilter === 'requested' ? 'active' : '' ?>">
-        <span>بانتظار التجهيز</span>
+    <a href="orders.php?status=awaiting_shop_review" class="tab-item <?= $statusFilter === 'awaiting_shop_review' ? 'active' : '' ?>">
+        <span>بانتظار المراجعة</span>
         <span class="tab-badge"><?= $countRequested ?></span>
     </a>
-    <a href="orders.php?status=ready_for_pickup" class="tab-item <?= $statusFilter === 'ready_for_pickup' ? 'active' : '' ?>">
-        <span>جاهز للاستلام</span>
+    <a href="orders.php?status=in_progress" class="tab-item <?= ($statusFilter === 'in_progress' || $statusFilter === 'sent_to_tailor') ? 'active' : '' ?>">
+        <span>التجهيز والإرسال</span>
         <span class="tab-badge"><?= $countConfirmed ?></span>
     </a>
-    <a href="orders.php?status=delivered" class="tab-item <?= $statusFilter === 'delivered' ? 'active' : '' ?>">
-        <span>تم التسليم للخياط</span>
+    <a href="orders.php?status=received_by_tailor" class="tab-item <?= $statusFilter === 'received_by_tailor' ? 'active' : '' ?>">
+        <span>استلمه الخياط</span>
         <span class="tab-badge"><?= $countDelivered ?></span>
     </a>
+    <?php if ($countClosed > 0): ?>
+        <a href="orders.php?status=closed" class="tab-item <?= $statusFilter === 'closed' ? 'active' : '' ?>">
+            <span>مرفوض / مستبدل</span>
+            <span class="tab-badge"><?= $countClosed ?></span>
+        </a>
+    <?php endif; ?>
 </div>
 
-<!-- Search Toolbar -->
+<!-- Toolbar: Filter and View Mode Switcher -->
 <div class="detail-panel" style="padding: 0.75rem 1rem; margin-bottom: 1.25rem;">
-    <form method="GET" action="" style="display: flex; gap: 0.75rem; align-items: center; width: 100%; flex-wrap: wrap;">
-        <?php if (!empty($statusFilter)): ?>
-            <input type="hidden" name="status" value="<?= htmlspecialchars($statusFilter) ?>">
-        <?php endif; ?>
-        <div style="flex: 1; min-width: 260px; position: relative;">
+    <form method="GET" action="" style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+        <div style="flex: 1; min-width: 220px; position: relative;">
             <i class="fas fa-search" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #94A3B8; font-size: 0.85rem;"></i>
-            <input type="text" name="search" class="form-control" placeholder="بحث برقم الطلب، اسم القماش، اسم الخياط، أو العميلة..." value="<?= htmlspecialchars($search) ?>" style="padding-right: 32px;">
+            <input type="text" name="search" class="form-control" placeholder="ابحث برقم الطلب، اسم القماش، الخياط، أو العميلة..." value="<?= htmlspecialchars($search) ?>" style="padding-right: 32px;">
         </div>
+
+        <div style="width: 190px;">
+            <select name="status" class="form-control" onchange="this.form.submit()">
+                <option value="">كافة الحالات</option>
+                <?php foreach (UNIFIED_FABRIC_STATUS_LABELS as $fk => $flbl): ?>
+                    <?php if ($fk === 'not_selected') continue; ?>
+                    <option value="<?= htmlspecialchars($fk) ?>" <?= $statusFilter === $fk ? 'selected' : '' ?>><?= htmlspecialchars($flbl) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+
         <button type="submit" class="btn-icon-only" title="بحث"><i class="fas fa-search"></i></button>
-        <?php if ($search !== ''): ?>
-            <a href="orders.php<?= !empty($statusFilter) ? '?status=' . urlencode($statusFilter) : '' ?>" class="btn-icon-only" title="إلغاء التصفية"><i class="fas fa-xmark"></i></a>
+        <?php if ($search !== '' || $statusFilter !== ''): ?>
+            <a href="orders.php" class="btn-icon-only" title="إلغاء التصفية"><i class="fas fa-xmark"></i></a>
         <?php endif; ?>
+
+        <!-- Table vs Cards Switcher -->
+        <div class="view-switcher" style="display: inline-flex; border: 1px solid #CBD5E1; border-radius: 6px; overflow: hidden; margin-right: auto;">
+            <button type="button" class="btn btn-sm active" id="btnViewTable" title="عرض جدول Excel" style="padding: 0.35rem 0.65rem; border: none; border-radius: 0; background: #FFFFFF; color: #475569; cursor: pointer;">
+                <i class="fas fa-table-list"></i>
+            </button>
+            <button type="button" class="btn btn-sm" id="btnViewCards" title="عرض بطاقات تفاعلية" style="padding: 0.35rem 0.65rem; border: none; border-radius: 0; background: #F8FAFC; color: #94A3B8; cursor: pointer;">
+                <i class="fas fa-grip"></i>
+            </button>
+        </div>
     </form>
 </div>
 
 <!-- Container 1: Table View -->
-<div id="viewTableContainer" style="display: block;">
+<div id="viewTableContainer" class="detail-panel" style="padding: 0; overflow: hidden; margin-bottom: 1.5rem;">
     <div class="table-responsive">
         <table class="table-excel">
             <thead>
@@ -162,17 +192,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                             <td><strong><?= number_format((float)$o['meters_ordered'], 1) ?> م</strong></td>
                             <td><strong style="color: #059669;"><?= formatPrice((float)$o['total_price']) ?></strong></td>
                             <td>
-                                <?php if ($o['status'] === 'delivered'): ?>
-                                    <span style="color: #059669; font-weight: 700;">تم التسليم للخياط</span>
-                                <?php elseif ($o['status'] === 'ready_for_pickup'): ?>
-                                    <span style="color: #0284C7; font-weight: 700;">جاهز للاستلام والتسليم</span>
-                                <?php elseif ($o['status'] === 'confirmed'): ?>
-                                    <span style="color: #1E40AF; font-weight: 700;">مؤكد وقيد القص</span>
-                                <?php elseif ($o['status'] === 'requested'): ?>
-                                    <span style="color: #D97706; font-weight: 700;">بانتظار التجهيز</span>
-                                <?php else: ?>
-                                    <span style="color: #64748B;"><?= htmlspecialchars($o['status']) ?></span>
-                                <?php endif; ?>
+                                <?= renderUnifiedFabricStatus($o['status']) ?>
                             </td>
                             <td><span style="font-size: 0.74rem; color: #64748B;"><?= date('Y-m-d H:i', strtotime($o['created_at'])) ?></span></td>
                             <td style="text-align: center;">
@@ -180,7 +200,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                                     <a href="order-details.php?id=<?= $o['id'] ?>" class="btn-icon-only btn-sm" title="معاينة وتجهيز الطلب">
                                         <i class="fas fa-eye"></i>
                                     </a>
-                                    <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف سجل توريد القماش نهائياً؟');">
+                                    <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف سجل توريد القماش نهائياً؟');"> <?= getCsrfField() ?>
                                         <input type="hidden" name="action" value="delete_supply">
                                         <input type="hidden" name="supply_id" value="<?= $o['id'] ?>">
                                         <button type="submit" class="btn-icon-only btn-sm btn-danger" title="حذف السجل">
@@ -198,8 +218,12 @@ require_once __DIR__ . '/includes/layout-start.php';
 </div>
 
 <!-- Container 2: Cards Grid View -->
-<div id="viewCardsContainer" style="display: none;">
-    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1rem;">
+<div id="viewCardsContainer" style="display: none; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1rem;">
+    <?php if (empty($orders)): ?>
+        <div class="detail-panel" style="grid-column: 1 / -1; text-align: center; padding: 2.5rem; color: #94A3B8;">
+            لا توجد طلبات توريد تطابق الفلتر الحالي.
+        </div>
+    <?php else: ?>
         <?php foreach ($orders as $o): ?>
             <div class="detail-panel" style="display: flex; flex-direction: column; justify-content: space-between;">
                 <div class="detail-panel-header" style="background: #FAFAFA;">
@@ -207,13 +231,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                         <strong style="font-family: monospace; color: #059669;">#SF-<?= str_pad((string)$o['id'], 5, '0', STR_PAD_LEFT) ?></strong>
                         <div style="font-size: 0.75rem; color: #64748B;">طلب تفصيل: <?= htmlspecialchars($o['order_number']) ?></div>
                     </div>
-                    <?php if ($o['status'] === 'delivered'): ?>
-                        <span style="color: #059669; font-weight: 700; font-size: 0.78rem;">مكتمل</span>
-                    <?php elseif ($o['status'] === 'requested'): ?>
-                        <span style="color: #D97706; font-weight: 700; font-size: 0.78rem;">جديد</span>
-                    <?php else: ?>
-                        <span style="color: #0284C7; font-weight: 700; font-size: 0.78rem;"><?= htmlspecialchars($o['status']) ?></span>
-                    <?php endif; ?>
+                    <?= renderUnifiedFabricStatus($o['status']) ?>
                 </div>
                 <div class="detail-panel-body" style="padding: 1rem; flex: 1;">
                     <div style="font-size: 0.88rem; font-weight: 700; color: #0F172A; margin-bottom: 0.35rem;">
@@ -229,45 +247,16 @@ require_once __DIR__ . '/includes/layout-start.php';
                         تاريخ الطلب: <?= date('Y-m-d H:i', strtotime($o['created_at'])) ?>
                     </div>
                 </div>
-                <div style="padding: 0.75rem 1rem; background: #F8FAFC; border-top: 1px solid #E2E8F0; display: flex; justify-content: flex-end;">
-                    <a href="order-details.php?id=<?= $o['id'] ?>" class="btn btn-primary btn-sm" style="font-weight: 700; font-size: 0.8rem; background: #059669; border-color: #059669;">
-                        <i class="fas fa-boxes-packing"></i> تجهيز وتسليم القماش
+                <div style="padding: 0.65rem 1rem; background: #F8FAFC; border-top: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center;">
+                    <span style="font-size: 0.76rem; color: #64748B;">العميلة: <?= htmlspecialchars($o['customer_name'] ?? '—') ?></span>
+                    <a href="order-details.php?id=<?= $o['id'] ?>" class="btn-icon-only btn-sm btn-primary" title="معاينة وتجهيز القماش">
+                        <i class="fas fa-eye"></i>
                     </a>
                 </div>
             </div>
         <?php endforeach; ?>
-    </div>
+    <?php endif; ?>
 </div>
-
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    const btnTable = document.getElementById('btnViewTable');
-    const btnCards = document.getElementById('btnViewCards');
-    const tableContainer = document.getElementById('viewTableContainer');
-    const cardsContainer = document.getElementById('viewCardsContainer');
-
-    function applyView(mode) {
-        if (mode === 'cards') {
-            tableContainer.style.display = 'none';
-            cardsContainer.style.display = 'block';
-            btnCards.classList.add('active');
-            btnTable.classList.remove('active');
-        } else {
-            tableContainer.style.display = 'block';
-            cardsContainer.style.display = 'none';
-            btnTable.classList.add('active');
-            btnCards.classList.remove('active');
-        }
-        localStorage.setItem('AROVA_shop_orders_view', mode);
-    }
-
-    const saved = localStorage.getItem('AROVA_shop_orders_view') || 'table';
-    applyView(saved);
-
-    if (btnTable) btnTable.addEventListener('click', () => applyView('table'));
-    if (btnCards) btnCards.addEventListener('click', () => applyView('cards'));
-});
-</script>
 
 <?php require_once __DIR__ . '/includes/layout-end.php'; ?>
 

@@ -159,7 +159,7 @@ require_once __DIR__ . '/includes/layout-start.php';
             </div>
 
             <div class="detail-panel-body">
-                <form method="POST" action="" id="bookAppointmentForm">
+                <form method="POST" action="" id="bookAppointmentForm"> <?= getCsrfField() ?>
                     <?php if (!empty($availableSlots)): ?>
                         <div style="margin-bottom: 1.25rem;">
                             <label style="font-size: 0.82rem; font-weight: 700; color: #1E293B; display: block; margin-bottom: 0.65rem;">

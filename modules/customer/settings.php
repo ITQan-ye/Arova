@@ -90,7 +90,7 @@ require_once __DIR__ . '/includes/layout-start.php';
 ?>
 
 <?php if (!empty($_SESSION['flash_success'])): ?>
-    <div style="background: #ECFDF5; border: 1px solid #A7F3D0; border-right: 4px solid #059669; color: #065F46; padding: 0.75rem 1rem; border-radius: 6px; margin-bottom: 1.25rem; display: flex; align-items: center; gap: 0.75rem; font-size: 0.85rem;">
+    <div style="background: #ECFDF5; border: 1px solid #A7F3D0; color: #065F46; padding: 0.75rem 1rem; border-radius: 6px; margin-bottom: 1.25rem; display: flex; align-items: center; gap: 0.75rem; font-size: 0.85rem;">
         <i class="fas fa-circle-check" style="font-size: 1.1rem; color: #059669;"></i>
         <span><?= htmlspecialchars($_SESSION['flash_success']) ?></span>
     </div>
@@ -98,7 +98,7 @@ require_once __DIR__ . '/includes/layout-start.php';
 <?php endif; ?>
 
 <?php if (!empty($_SESSION['flash_error'])): ?>
-    <div style="background: #FEF2F2; border: 1px solid #FECACA; border-right: 4px solid #DC2626; color: #991B1B; padding: 0.75rem 1rem; border-radius: 6px; margin-bottom: 1.25rem; display: flex; align-items: center; gap: 0.75rem; font-size: 0.85rem;">
+    <div style="background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; padding: 0.75rem 1rem; border-radius: 6px; margin-bottom: 1.25rem; display: flex; align-items: center; gap: 0.75rem; font-size: 0.85rem;">
         <i class="fas fa-triangle-exclamation" style="font-size: 1.1rem; color: #DC2626;"></i>
         <span><?= htmlspecialchars($_SESSION['flash_error']) ?></span>
     </div>
@@ -109,7 +109,7 @@ require_once __DIR__ . '/includes/layout-start.php';
     
     <!-- Main Column: Settings Panels -->
     <div class="two-col-main">
-        <form method="POST" action="settings.php" id="customerSettingsForm">
+        <form method="POST" action="settings.php" id="customerSettingsForm"> <?= getCsrfField() ?>
             
             <!-- 1. Notification Preferences -->
             <div class="detail-panel" style="margin-bottom: 1.25rem;">

@@ -80,7 +80,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                 </div>
             </div>
             <div class="detail-panel-body" style="padding: 1.25rem;">
-                <form method="POST" action="" id="tailorChangePasswordForm">
+                <form method="POST" action="" id="tailorChangePasswordForm"> <?= getCsrfField() ?>
                     
                     <div style="margin-bottom: 1rem; max-width: 420px;">
                         <label class="form-label" style="font-weight: 700; font-size: 0.85rem; color: #1E293B;">كلمة المرور الحالية: <span style="color: #DC2626;">*</span></label>

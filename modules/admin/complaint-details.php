@@ -234,7 +234,7 @@ require_once __DIR__ . '/includes/layout-start.php';
             </div>
             
             <div class="detail-panel-body">
-                <form method="POST" action="">
+                <form method="POST" action=""> <?= getCsrfField() ?>
                     
                     <div style="margin-bottom: 1rem;">
                         <label class="form-label">حالة الشكوى</label>

@@ -67,7 +67,7 @@ $shops = $db->query("SELECT id, shop_name FROM fabric_shops ORDER BY shop_name A
 
 <!-- Target Order Context Alert -->
 <?php if ($targetOrder): ?>
-    <div class="action-alert" style="background: #ECFDF5; border-color: #A7F3D0; border-right-color: #10B981;">
+    <div class="action-alert" style="background: #ECFDF5; border-color: #A7F3D0;">
         <div class="action-alert-content">
             <i class="fas fa-scroll" style="color: #059669;"></i>
             <div>

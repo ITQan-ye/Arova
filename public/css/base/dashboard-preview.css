@@ -132,7 +132,6 @@
 
 .phase-notice {
     background-color: #F8F9FA;
-    border-right: 4px solid var(--color-primary);
     padding: 1.25rem;
     border-radius: var(--radius-sm);
     font-size: 0.95rem;

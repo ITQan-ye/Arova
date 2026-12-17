@@ -112,7 +112,7 @@ require_once __DIR__ . '/includes/layout-start.php';
             </div>
 
             <div class="detail-panel-body">
-                <form method="POST" action="" id="editProfileForm">
+                <form method="POST" action="" id="editProfileForm"> <?= getCsrfField() ?>
                     <div class="form-grid-2" style="margin-bottom: 1rem;">
                         <div>
                             <label style="font-size: 0.82rem; font-weight: 700; color: #1E293B; margin-bottom: 0.35rem; display: block;">الاسم الكامل <span style="color: #EF4444;">*</span></label>

@@ -274,7 +274,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                                     </a>
 
                                     <!-- Reset Password to Sequence Button -->
-                                    <form method="POST" action="" style="display: inline;" onsubmit="return confirm('هل أنت متأكد من إعادة تعيين كلمة المرور لهذا المستخدم إلى رقمه التسلسلي (<?= $u['username'] ?>)؟');">
+                                    <form method="POST" action="" style="display: inline;" onsubmit="return confirm('هل أنت متأكد من إعادة تعيين كلمة المرور لهذا المستخدم إلى رقمه التسلسلي (<?= $u['username'] ?>)؟');"> <?= getCsrfField() ?>
                                         <input type="hidden" name="action" value="reset_password_to_sequence">
                                         <input type="hidden" name="target_user_id" value="<?= $u['id'] ?>">
                                         <button type="submit" class="btn-icon-only" style="width: 28px; height: 28px; font-size: 0.75rem; color: #D97706;" title="إعادة تعيين كلمة المرور للرقم التسلسلي">
@@ -284,7 +284,7 @@ require_once __DIR__ . '/includes/layout-start.php';
 
                                     <!-- Toggle Status Button -->
                                     <?php if ($u['id'] !== $adminId): ?>
-                                        <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد تغيير حالة الحساب؟');">
+                                        <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد تغيير حالة الحساب؟');"> <?= getCsrfField() ?>
                                             <input type="hidden" name="action" value="toggle_status">
                                             <input type="hidden" name="target_user_id" value="<?= $u['id'] ?>">
                                             <?php if ($u['status'] === 'active'): ?>
@@ -299,7 +299,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                                         </form>
 
                                         <!-- Delete User Button -->
-                                        <form method="POST" action="" style="display: inline;" onsubmit="return confirm('هل أنت متأكد تماماً من حذف هذا الحساب نهائياً؟');">
+                                        <form method="POST" action="" style="display: inline;" onsubmit="return confirm('هل أنت متأكد تماماً من حذف هذا الحساب نهائياً؟');"> <?= getCsrfField() ?>
                                             <input type="hidden" name="action" value="delete_user">
                                             <input type="hidden" name="target_user_id" value="<?= $u['id'] ?>">
                                             <button type="submit" class="btn-icon-only" style="width: 28px; height: 28px; font-size: 0.75rem; color: #DC2626;" title="حذف نهائي">
@@ -360,7 +360,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                             <i class="fas fa-pen-to-square"></i>
                         </a>
                         <?php if ($u['id'] !== $adminId): ?>
-                            <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف الحساب نهائياً؟');">
+                            <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف الحساب نهائياً؟');"> <?= getCsrfField() ?>
                                 <input type="hidden" name="action" value="delete_user">
                                 <input type="hidden" name="target_user_id" value="<?= $u['id'] ?>">
                                 <button type="submit" class="btn-icon-only" style="width: 28px; height: 28px; font-size: 0.75rem; color: #DC2626;" title="حذف نهائي">

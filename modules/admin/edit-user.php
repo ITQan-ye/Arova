@@ -204,7 +204,7 @@ require_once __DIR__ . '/includes/layout-start.php';
             </div>
             
             <div class="detail-panel-body">
-                <form method="POST" action="" id="editUserForm">
+                <form method="POST" action="" id="editUserForm"> <?= getCsrfField() ?>
                     
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
                         <div>

@@ -23,27 +23,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $errors[] = 'يرجى تحديد المدينة.';
     }
 
-    if (empty($errors)) {
-        // Handle Store Logo / Image Upload
-        $shopImage = $shop['shop_image'] ?? null;
-        if (isset($_FILES['shop_image']) && $_FILES['shop_image']['error'] === UPLOAD_ERR_OK) {
-            $file = $_FILES['shop_image'];
-            $allowedExts = ['jpg', 'jpeg', 'png', 'webp'];
-            $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-            if (in_array($ext, $allowedExts) && $file['size'] <= 5 * 1024 * 1024) {
-                $dir = ROOT_PATH . '/uploads/shops/';
-                if (!is_dir($dir)) {
-                    @mkdir($dir, 0777, true);
-                }
-                $filename = 'shop_' . $shopId . '_' . time() . '.' . $ext;
-                if (move_uploaded_file($file['tmp_name'], $dir . $filename)) {
-                    $shopImage = $filename;
-                    $pubDir = ROOT_PATH . '/public/uploads/shops/';
-                    if (!is_dir($pubDir)) @mkdir($pubDir, 0777, true);
-                    @copy($dir . $filename, $pubDir . $filename);
-                }
-            }
+    // Validate Store Logo / Image Upload if provided
+    $shopImage = $shop['shop_image'] ?? null;
+    if (empty($errors) && isset($_FILES['shop_image']) && $_FILES['shop_image']['error'] !== UPLOAD_ERR_NO_FILE) {
+        $upRes = uploadValidatedImage($_FILES['shop_image'], 'shops', 'shop_' . $shopId, 5, true);
+        if ($upRes['success']) {
+            $shopImage = $upRes['filename'];
+        } else {
+            $errors[] = $upRes['error'];
         }
+    }
+
+    if (empty($errors)) {
 
         // Update Fabric Shop details
         $updS = $db->prepare("
@@ -115,7 +106,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                 </div>
             </div>
             <div class="detail-panel-body" style="padding: 1.25rem;">
-                <form method="POST" action="" id="shopProfileForm" enctype="multipart/form-data">
+                <form method="POST" action="" id="shopProfileForm" enctype="multipart/form-data"> <?= getCsrfField() ?>
                     
                     <!-- Store Logo / Image Preview & Upload -->
                     <div style="display: flex; gap: 1.25rem; align-items: center; margin-bottom: 1.5rem; background: #F8FAFC; padding: 1rem; border-radius: 8px; border: 1px solid #E2E8F0;">
@@ -185,10 +176,10 @@ require_once __DIR__ . '/includes/layout-start.php';
                     </div>
 
                     <div style="display: flex; gap: 0.75rem; justify-content: flex-end; padding-top: 1rem; border-top: 1px solid var(--color-border);">
-                        <button type="button" class="btn btn-secondary btn-discard" data-discard="true">
+                        <button type="button" class="btn btn-outline-secondary btn-discard" data-discard="true">
                             <i class="fas fa-arrow-rotate-left"></i> إلغاء التغييرات
                         </button>
-                        <button type="submit" class="btn btn-success" style="background-color: #059669; border-color: #059669; color: #FFF;">
+                        <button type="submit" class="btn btn-primary" style="font-weight: 700;">
                             <i class="fas fa-save"></i> حفظ بيانات المتجر
                         </button>
                     </div>
@@ -260,7 +251,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                     <strong style="color: #059669; font-size: 1rem;"><?= $totalSupplied ?> طلب</strong>
                 </div>
                 <div style="border-top: 1px solid var(--color-border); padding-top: 0.75rem;">
-                    <a href="change-password.php" class="btn btn-secondary" style="width: 100%; text-align: center; justify-content: center; font-size: 0.85rem;">
+                    <a href="change-password.php" class="btn btn-outline-secondary" style="width: 100%; text-align: center; justify-content: center; font-size: 0.85rem;">
                         <i class="fas fa-key"></i> تغيير كلمة المرور
                     </a>
                 </div>

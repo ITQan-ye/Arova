@@ -44,6 +44,12 @@ $measStmt = $db->prepare("SELECT * FROM order_measurements WHERE order_id = ?");
 $measStmt->execute([$orderId]);
 $measurements = $measStmt->fetch(PDO::FETCH_ASSOC);
 
+$activeOrderFabric = getActiveOrderFabric($db, $orderId);
+$fabricCost = ($order['fabric_source'] === 'shop_purchase' && $activeOrderFabric && !in_array($activeOrderFabric['status'], ['rejected_by_tailor', 'cancelled', 'replaced'], true))
+    ? (float)($activeOrderFabric['total_price'] ?? 0)
+    : 0.0;
+$totalOrderCost = (float)($order['tailoring_price'] ?? 0) + $fabricCost;
+
 $errors = [];
 
 // Handle POST actions
@@ -61,8 +67,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ");
             $appInsert->execute([$orderId, $currentUser['id']]);
 
-            $nextStatus = ($order['fabric_source'] === 'shop_purchase') ? 'awaiting_fabric' : 'ready_to_start';
-            $nextStage = ($order['fabric_source'] === 'shop_purchase') ? 'none' : 'cutting';
+            $activeFabric = getActiveOrderFabric($db, $orderId);
+            $fabricAlreadyReceived = ($activeFabric && $activeFabric['status'] === 'received_by_tailor');
+            $nextStatus = $fabricAlreadyReceived ? 'ready_to_start' : 'awaiting_fabric';
+            $nextStage = $fabricAlreadyReceived ? 'cutting' : 'none';
 
             $updOrder = $db->prepare("
                 UPDATE orders 
@@ -71,23 +79,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ");
             $updOrder->execute([$nextStatus, $nextStage, $orderId]);
 
+            $approvalHistoryNote = $fabricAlreadyReceived
+                ? 'وافقت العميلة على بنود الخياطة والتسعير وموعد التسليم، والطلب جاهز للبدء في القص والتنفيذ.'
+                : 'وافقت العميلة على بنود الخياطة والتسعير وموعد التسليم، والطلب الآن بانتظار توفير وتأكيد استلام القماش في المشغل.';
+
             logOrderStatusHistory(
                 $db,
                 $orderId,
                 'awaiting_customer_approval',
                 $nextStatus,
                 'اعتماد بنود الخياطة والتسعير من العميلة',
-                'وافقت العميلة على بنود الخياطة والتسعير وموعد التسليم، والطلب جاهز للبدء في القص والتنفيذ.',
+                $approvalHistoryNote,
                 $currentUser['id']
             );
 
             if (!empty($order['tailor_user_id'])) {
+                $tailorLink = $fabricAlreadyReceived
+                    ? "modules/tailor/execution.php?order_id={$orderId}"
+                    : "modules/tailor/confirm-fabric.php?order_id={$orderId}";
+                $tailorNotifMsg = $fabricAlreadyReceived
+                    ? "اعتمدت العميلة {$currentUser['full_name']} المقاسات والتسعير وموعد التسليم للطلب رقم ({$order['order_number']}). الطلب الآن جاهز للبدء في مرحلة القص."
+                    : "اعتمدت العميلة {$currentUser['full_name']} المقاسات والتسعير للطلب رقم ({$order['order_number']}). يرجى تأكيد استلام القماش عند توفره قبل بدء القص والتنفيذ.";
                 createNotification(
                     $db,
                     (int)$order['tailor_user_id'],
                     'تم اعتماد تفاصيل وتسعير الطلب',
-                    "اعتمدت العميلة {$currentUser['full_name']} المقاسات والتسعير وموعد التسليم للطلب رقم ({$order['order_number']}). الطلب الآن جاهز للبدء في مرحلة القص والتنفيذ.",
-                    "modules/tailor/execution.php?order_id={$orderId}",
+                    $tailorNotifMsg,
+                    $tailorLink,
                     'order'
                 );
             }
@@ -281,8 +299,24 @@ require_once __DIR__ . '/includes/layout-start.php';
             </div>
             <div class="detail-panel-body" style="display: flex; flex-direction: column; gap: 0.85rem;">
                 <div style="background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 6px; padding: 0.85rem; text-align: center;">
-                    <span style="font-size: 0.78rem; color: #92400E; display: block;">أجرة الخياطة المحددة:</span>
-                    <span style="font-size: 1.6rem; font-weight: 800; color: #78350F;"><?= formatPrice($order['tailoring_price']) ?></span>
+                    <span style="font-size: 0.78rem; color: #92400E; display: block;">إجمالي التكلفة النهائية المطلوبة:</span>
+                    <span style="font-size: 1.6rem; font-weight: 800; color: #78350F;"><?= formatPrice($totalOrderCost) ?></span>
+                </div>
+
+                <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 0.65rem 0.85rem; font-size: 0.82rem; display: flex; flex-direction: column; gap: 0.35rem;">
+                    <div style="display: flex; justify-content: space-between;">
+                        <span style="color: #64748B;">أجرة الخياطة:</span>
+                        <strong><?= formatPrice((float)($order['tailoring_price'] ?? 0)) ?></strong>
+                    </div>
+                    <?php if ($fabricCost > 0): ?>
+                        <div style="display: flex; justify-content: space-between;">
+                            <span style="color: #64748B;">قيمة القماش (<?= htmlspecialchars($activeOrderFabric['fabric_name'] ?? '') ?>):</span>
+                            <strong><?= formatPrice($fabricCost) ?></strong>
+                        </div>
+                        <div style="font-size: 0.72rem; color: #475569; border-top: 1px dashed #CBD5E1; padding-top: 0.25rem;">
+                            تُسدد القيمة الإجمالية كاملة للخياط عند التسليم أو حسب الاتفاق.
+                        </div>
+                    <?php endif; ?>
                 </div>
 
                 <div>
@@ -300,7 +334,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                 <hr style="border:none; border-top:1px solid #E2E8F0; margin: 0.25rem 0;">
 
                 <!-- Approval Form Actions -->
-                <form method="POST" action="">
+                <form method="POST" action=""> <?= getCsrfField() ?>
                     <button type="submit" name="action" value="approve" class="btn btn-primary" style="width: 100%; padding: 0.65rem; background: #059669; border-color: #059669; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 0.45rem; margin-bottom: 0.85rem;" onclick="return confirm('هل تؤكدين اعتماد بنود الخياطة والتسعير لبدء التفصيل؟');">
                         <i class="fas fa-check-circle"></i> اعتماد والبدء بالخياطة
                     </button>

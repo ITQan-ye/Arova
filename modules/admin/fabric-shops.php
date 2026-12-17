@@ -208,7 +208,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                                     </a>
 
                                     <!-- Quick Toggle Verification -->
-                                    <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد تغيير حالة التوثيق للمتجر؟');">
+                                    <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد تغيير حالة التوثيق للمتجر؟');"> <?= getCsrfField() ?>
                                         <input type="hidden" name="action" value="toggle_verify">
                                         <input type="hidden" name="shop_id" value="<?= $s['id'] ?>">
                                         <?php if ($s['is_verified']): ?>
@@ -223,7 +223,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                                     </form>
 
                                     <!-- Delete Shop Button -->
-                                    <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف متجر الأقمشة نهائياً مع حسابه؟');">
+                                    <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف متجر الأقمشة نهائياً مع حسابه؟');"> <?= getCsrfField() ?>
                                         <input type="hidden" name="action" value="delete_shop">
                                         <input type="hidden" name="shop_id" value="<?= $s['id'] ?>">
                                         <button type="submit" class="btn-icon-only" style="width: 28px; height: 28px; font-size: 0.75rem; color: #DC2626;" title="حذف نهائي">

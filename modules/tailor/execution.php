@@ -40,81 +40,19 @@ if ($activeOrderId > 0) {
     $selectedOrder = $selStmt->fetch(PDO::FETCH_ASSOC);
 }
 
-// Allowed execution stage choices
-const EXECUTION_CHOICES = [
-    'cutting'            => ['stage' => 'cutting', 'status' => 'in_progress', 'label' => '1. مرحلة القص وتجهيز القماش'],
-    'sewing'             => ['stage' => 'sewing', 'status' => 'in_progress', 'label' => '2. مرحلة الخياطة والتجميع والتطريز'],
-    'fitting'            => ['stage' => 'fitting', 'status' => 'ready_for_fitting', 'label' => '3. جاهز لجلسة التجربة والمعاينة (البروفة)'],
-    'final_finishing'    => ['stage' => 'final_finishing', 'status' => 'in_progress', 'label' => '4. مرحلة التشطيب والكي واللمسات النهائية'],
-    'ready_for_delivery' => ['stage' => 'final_finishing', 'status' => 'ready_for_delivery', 'label' => '5. الفستان مكتمل وجاهز للتسليم النهائي للعميلة'],
-    'completed'          => ['stage' => 'final_finishing', 'status' => 'completed', 'label' => '6. تم تسليم الفستان واكتمال الطلب بنجاح']
-];
+// Execution Eligibility Guard (Rule-04: Must confirm fabric receipt before execution)
+$executionGate = $selectedOrder ? canTailorStartExecution($db, $selectedOrder) : ['allowed' => false, 'reason' => ''];
 
-// Handle Stage Update
+// Handle Stage Update (used by both the interactive stepper icons & dropdown form)
 $errors = [];
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $selectedOrder) {
     $chosenKey = trim($_POST['execution_stage'] ?? '');
     $notes = trim($_POST['stage_notes'] ?? '');
 
-    if (!array_key_exists($chosenKey, EXECUTION_CHOICES) && !array_key_exists($chosenKey, TAILOR_EXEC_STAGES)) {
-        $errors[] = 'يرجى اختيار مرحلة تنفيذ صحيحة من القائمة.';
-    }
-
-    if (empty($errors)) {
-        if (isset(EXECUTION_CHOICES[$chosenKey])) {
-            $newStage = EXECUTION_CHOICES[$chosenKey]['stage'];
-            $newStatus = EXECUTION_CHOICES[$chosenKey]['status'];
-            $stageName = EXECUTION_CHOICES[$chosenKey]['label'];
-        } else {
-            $newStage = $chosenKey;
-            $newStatus = ($newStage === 'fitting') ? 'ready_for_fitting' : (($newStage === 'final_finishing') ? 'ready_for_delivery' : 'in_progress');
-            $stageName = TAILOR_EXEC_STAGES[$newStage] ?? $newStage;
-        }
-
-        $completedClause = ($newStatus === 'completed') ? ", completed_at = NOW()" : "";
-        $upd = $db->prepare("
-            UPDATE orders 
-            SET execution_stage = ?,
-                status = ?,
-                updated_at = NOW()
-                {$completedClause}
-            WHERE id = ? AND tailor_id = ?
-        ");
-        $upd->execute([$newStage, $newStatus, $activeOrderId, $tailorId]);
-
-        $actionTitle = 'تحديث مرحلة الخياطة إلى: ' . $stageName;
-
-        logOrderStatusChange(
-            $db,
-            $activeOrderId,
-            $newStatus,
-            $selectedOrder['status'],
-            $actionTitle,
-            $notes ?: 'تم تحديث مرحلة الإنجاز بنجاح من قبل الخياط.',
-            $userId
-        );
-
-        // Notify Customer of Execution Stage Update
-        $stageMessages = [
-            'cutting'            => "بدأ الخياط مرحلة قص وتجهيز أقمشة فستانكِ للطلب رقم ({$selectedOrder['order_number']}).",
-            'sewing'             => "طلبكِ رقم ({$selectedOrder['order_number']}) الآن في مرحلة الخياطة الحرفية والتطريز والتجميع.",
-            'fitting'            => "فستانكِ جاهز الآن لجلسة التجربة والمعاينة (البروفة) لدى الخياط! يرجى التنسيق لحضور جلسة القياس والتجربة.",
-            'final_finishing'    => "فستانكِ للطلب رقم ({$selectedOrder['order_number']}) الآن في مرحلة الكي والتشطيب واللمسات النهائية.",
-            'ready_for_delivery' => "اكتمل تفصيل فستانكِ للطلب رقم ({$selectedOrder['order_number']}) بنجاح وهو جاهز الآن للتسليم النهائي والاستلام!",
-            'completed'          => "تم تسليم فستانكِ واكتمال طلبكِ رقم ({$selectedOrder['order_number']}) بنجاح! نأمل أن ينال إعجابكِ."
-        ];
-        $msgText = $stageMessages[$chosenKey] ?? $stageMessages[$newStage] ?? ("تم تحديث مرحلة تفصيل طلبكِ رقم ({$selectedOrder['order_number']}) إلى: " . $stageName);
-
-        notifyOrderParty(
-            $db,
-            $activeOrderId,
-            'customer',
-            ($newStatus === 'ready_for_delivery' || $newStatus === 'completed') ? 'فستانكِ جاهز للتسليم النهائي!' : 'تحديث مرحلة تفصيل الفستان',
-            $msgText,
-            "modules/customer/order-tracking.php?id={$activeOrderId}",
-            'order'
-        );
-
+    $res = updateTailorOrderExecutionStage($db, $selectedOrder, (int)$tailorId, (int)$userId, $chosenKey, $notes);
+    if (!$res['success']) {
+        $errors[] = $res['error'];
+    } else {
         $_SESSION['flash_success'] = 'تم تحديث مرحلة الخياطة بنجاح وتوثيق التقدم وإشعار العميلة فورياً!';
         header("Location: execution.php?order_id=" . $activeOrderId);
         exit;
@@ -201,41 +139,99 @@ require_once __DIR__ . '/includes/layout-start.php';
                         </div>
                     </div>
 
-                    <!-- Visual Step Pipeline -->
-                    <ol class="order-stepper">
-                        <?php
-                        $stg = $selectedOrder['execution_stage'];
-                        $sts = $selectedOrder['status'];
-                        $idx = 1;
-                        if ($stg === 'cutting' || $sts === 'ready_to_start') $idx = 2;
-                        elseif ($stg === 'sewing') $idx = 3;
-                        elseif ($stg === 'fitting' || $sts === 'ready_for_fitting') $idx = 4;
-                        elseif ($stg === 'final_finishing' || $sts === 'ready_for_delivery' || $sts === 'completed') $idx = 5;
-                        ?>
-                        <li class="order-step <?= ($idx > 1 || $sts === 'completed') ? 'completed' : ($idx == 1 ? 'current' : '') ?>">
-                            <div class="step-circle"><i class="fas <?= ($idx > 1 || $sts === 'completed') ? 'fa-check' : 'fa-scroll' ?>"></i></div>
-                            <div class="step-label">1. استلام القماش</div>
-                        </li>
-                        <li class="order-step <?= ($idx > 2 || $sts === 'completed') ? 'completed' : ($idx == 2 ? 'current' : '') ?>">
-                            <div class="step-circle"><i class="fas <?= ($idx > 2 || $sts === 'completed') ? 'fa-check' : 'fa-scissors' ?>"></i></div>
-                            <div class="step-label">2. القص والتحضير</div>
-                        </li>
-                        <li class="order-step <?= ($idx > 3 || $sts === 'completed') ? 'completed' : ($idx == 3 ? 'current' : '') ?>">
-                            <div class="step-circle"><i class="fas <?= ($idx > 3 || $sts === 'completed') ? 'fa-check' : 'fa-vest' ?>"></i></div>
-                            <div class="step-label">3. الخياطة والتجميع</div>
-                        </li>
-                        <li class="order-step <?= ($idx > 4 || $sts === 'completed') ? 'completed' : ($idx == 4 ? 'current' : '') ?>">
-                            <div class="step-circle"><i class="fas <?= ($idx > 4 || $sts === 'completed') ? 'fa-check' : 'fa-street-view' ?>"></i></div>
-                            <div class="step-label">4. جلسة التجربة</div>
-                        </li>
-                        <li class="order-step <?= $sts === 'completed' ? 'completed' : ($idx == 5 ? 'current' : '') ?>">
-                            <div class="step-circle"><i class="fas <?= $sts === 'completed' ? 'fa-check' : 'fa-gift' ?>"></i></div>
-                            <div class="step-label">5. التسليم النهائي</div>
-                        </li>
-                    </ol>
+                    <!-- Interactive Visual Step Pipeline (click icon to update stage) -->
+                    <form method="POST" action="execution.php?order_id=<?= (int)$selectedOrder['id'] ?>" id="stepperStageForm">
+                        <?= getCsrfField() ?>
+                        <input type="hidden" name="order_id" value="<?= (int)$selectedOrder['id'] ?>">
+                        <ol class="order-stepper order-stepper-interactive">
+                            <?php
+                            $stg = $selectedOrder['execution_stage'];
+                            $sts = $selectedOrder['status'];
+                            $idx = 1;
+                            if ($sts === 'completed') {
+                                $idx = 8;
+                            } elseif ($sts === 'ready_for_delivery') {
+                                $idx = 6;
+                            } elseif ($stg === 'final_finishing') {
+                                $idx = 5;
+                            } elseif ($stg === 'fitting' || $sts === 'ready_for_fitting' || $sts === 'alteration_requested') {
+                                $idx = 4;
+                            } elseif ($stg === 'sewing') {
+                                $idx = 3;
+                            } elseif ($stg === 'cutting' || $sts === 'ready_to_start') {
+                                $idx = 2;
+                            }
+                            $execLocked = !$executionGate['allowed'];
+                            ?>
+                            <li class="order-step <?= $executionGate['allowed'] ? 'completed' : 'current' ?>">
+                                <a href="confirm-fabric.php?order_id=<?= (int)$selectedOrder['id'] ?>"
+                                   class="step-circle step-circle-btn"
+                                   title="فحص وتأكيد استلام القماش أو رفضه">
+                                    <i class="fas <?= $executionGate['allowed'] ? 'fa-check' : 'fa-scroll' ?>"></i>
+                                </a>
+                                <div class="step-label">1. استلام القماش</div>
+                            </li>
+                            <?php
+                            $execKeys = ['cutting', 'sewing', 'fitting', 'final_finishing', 'ready_for_delivery', 'completed'];
+                            foreach ($execKeys as $pos => $ek):
+                                $stepNum = $pos + 2;
+                                $meta = TAILOR_EXECUTION_CHOICES[$ek];
+                                $isCompleted = ($idx > $stepNum || $sts === 'completed');
+                                $isCurrent = ($idx === $stepNum && $sts !== 'completed');
+                                $stepClass = $isCompleted ? 'completed' : ($isCurrent ? 'current' : '');
+                                if ($execLocked) $stepClass .= ' is-locked';
+                            ?>
+                                <li class="order-step <?= trim($stepClass) ?>">
+                                    <button type="submit"
+                                            name="execution_stage"
+                                            value="<?= htmlspecialchars($ek) ?>"
+                                            class="step-circle step-circle-btn"
+                                            <?= $execLocked ? 'disabled' : '' ?>
+                                            title="<?= $execLocked ? 'يجب تأكيد استلام القماش أولاً قبل الانتقال لهذه المرحلة' : ('النقر للتبديل إلى: ' . htmlspecialchars($meta['short'])) ?>">
+                                        <i class="fas <?= $isCompleted ? 'fa-check' : htmlspecialchars($meta['icon']) ?>"></i>
+                                    </button>
+                                    <div class="step-label"><?= $stepNum ?>. <?= htmlspecialchars($meta['short']) ?></div>
+                                </li>
+                            <?php endforeach; ?>
+                        </ol>
+                        <div class="stepper-interactive-hint">
+                            <i class="fas fa-hand-pointer" style="color: var(--color-primary);"></i>
+                            <span><?= $execLocked ? 'اضغطي على أيقونة "استلام القماش" أولاً لتأكيد الاستلام وتفعيل مراحل التنفيذ' : 'اضغطي على أيقونة أي مرحلة أعلاه لتحديث حالة الطلب إليها مباشرة' ?></span>
+                        </div>
+                    </form>
                 </div>
 
                 <!-- Stage Update Form Panel -->
+                <?php if (!empty($errors)): ?>
+                    <div class="alert alert-danger" style="margin-bottom: 1.25rem;">
+                        <i class="fas fa-circle-exclamation"></i>
+                        <div>
+                            <?php foreach ($errors as $err): ?>
+                                <div><?= htmlspecialchars($err) ?></div>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                <?php endif; ?>
+
+                <?php if (!$executionGate['allowed']): ?>
+                    <div class="detail-panel" style="border: 2px solid #F59E0B; background: #FFFBEB; margin-bottom: 1.25rem;">
+                        <div class="detail-panel-body" style="padding: 1.25rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+                            <div style="display: flex; align-items: center; gap: 1rem;">
+                                <div style="width: 44px; height: 44px; border-radius: 50%; background: #FEF3C7; color: #D97706; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; flex-shrink: 0;">
+                                    <i class="fas fa-lock"></i>
+                                </div>
+                                <div>
+                                    <strong style="color: #92400E; font-size: 0.95rem; display: block; margin-bottom: 0.25rem;">لا يمكن بدء القص أو تحديث مراحل التنفيذ حالياً</strong>
+                                    <p style="margin: 0; font-size: 0.85rem; color: #78350F; line-height: 1.5;"><?= htmlspecialchars($executionGate['reason']) ?></p>
+                                </div>
+                            </div>
+                            <a href="confirm-fabric.php?order_id=<?= (int)$selectedOrder['id'] ?>" class="btn btn-primary" style="background: #D97706; border-color: #D97706; font-weight: 700;">
+                                <i class="fas fa-scroll"></i> فحص وتأكيد استلام القماش
+                            </a>
+                        </div>
+                    </div>
+                <?php endif; ?>
+
                 <div class="detail-panel" style="margin-bottom: 1.25rem;">
                     <div class="detail-panel-header">
                         <div class="detail-panel-title">
@@ -245,6 +241,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                     </div>
                     <div class="detail-panel-body" style="padding: 1.25rem;">
                         <form method="POST" action="" id="updateStageForm">
+                            <?= getCsrfField() ?>
                             <input type="hidden" name="order_id" value="<?= (int)$selectedOrder['id'] ?>">
 
                             <div style="margin-bottom: 1rem;">
@@ -252,7 +249,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                                     الانتقال إلى مرحلة الخياطة / حالة الإنجاز: <span style="color: #DC2626;">*</span>
                                 </label>
                                 <select name="execution_stage" class="form-control" style="font-size: 0.88rem; font-weight: 600;" required>
-                                    <?php foreach (EXECUTION_CHOICES as $k => $c): ?>
+                                    <?php foreach (TAILOR_EXECUTION_CHOICES as $k => $c): ?>
                                         <?php
                                         $isSelected = false;
                                         if ($k === 'ready_for_delivery' && $selectedOrder['status'] === 'ready_for_delivery') {
@@ -281,7 +278,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                             </div>
 
                             <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
-                                <button type="submit" class="btn btn-primary" style="font-size: 0.88rem; padding: 0.6rem 1.5rem; font-weight: 700;">
+                                <button type="submit" class="btn btn-primary" <?= !$executionGate['allowed'] ? 'disabled style="opacity:0.55; cursor:not-allowed; font-size: 0.88rem; padding: 0.6rem 1.5rem; font-weight: 700;"' : 'style="font-size: 0.88rem; padding: 0.6rem 1.5rem; font-weight: 700;"' ?>>
                                     <i class="fas fa-check"></i> حفظ وتحديث مرحلة الخياطة
                                 </button>
                                 

@@ -166,7 +166,7 @@ $custMonthsOrders = array_column(array_values($custMonthsMap), 'orders');
             </a>
         </div>
     <?php elseif ($act['status'] === 'accepted'): ?>
-        <div class="action-alert" style="background: #EFF6FF; border-color: #BFDBFE; border-right-color: #3B82F6;">
+        <div class="action-alert" style="background: #EFF6FF; border-color: #BFDBFE;">
             <div class="action-alert-content">
                 <i class="fas fa-calendar-plus" style="color: #2563EB;"></i>
                 <div>
@@ -180,7 +180,7 @@ $custMonthsOrders = array_column(array_values($custMonthsMap), 'orders');
             </a>
         </div>
     <?php elseif ($act['status'] === 'ready_for_fitting'): ?>
-        <div class="action-alert" style="background: #FDF4FF; border-color: #F0ABFC; border-right-color: #C026D3;">
+        <div class="action-alert" style="background: #FDF4FF; border-color: #F0ABFC;">
             <div class="action-alert-content">
                 <i class="fas fa-vest-patches" style="color: #A21CAF;"></i>
                 <div>
@@ -288,7 +288,7 @@ $custMonthsOrders = array_column(array_values($custMonthsMap), 'orders');
                     <button type="button" id="btnViewTable" class="btn btn-sm active" title="عرض جدول تفصيلي" style="padding: 0.35rem 0.65rem; border: none; border-radius: 0; background: #FFFFFF; color: #475569;">
                         <i class="fas fa-table-cells"></i>
                     </button>
-                    <button type="button" id="btnViewCards" class="btn btn-sm" title="عرض بطاقات مرئية" style="padding: 0.35rem 0.65rem; border: none; border-radius: 0; background: #FFFFFF; color: #475569; border-right: 1px solid #CBD5E1;">
+                    <button type="button" id="btnViewCards" class="btn btn-sm" title="عرض بطاقات مرئية" style="padding: 0.35rem 0.65rem; border: none; border-radius: 0; background: #FFFFFF; color: #475569;">
                         <i class="fas fa-grip-vertical"></i>
                     </button>
                 </div>
@@ -341,20 +341,25 @@ $custMonthsOrders = array_column(array_values($custMonthsMap), 'orders');
                                         <?= renderOrderStatusBadge($ro['status']) ?>
                                     </td>
                                     <td style="padding: 0.75rem 1rem; font-size: 0.85rem; color: #475569;">
-                                        <?= renderExecutionStageLabel($ro['execution_stage']) ?>
+                                        <?= renderOrderExecutionCell($ro['status'], $ro['execution_stage']) ?>
                                     </td>
                                     <td style="padding: 0.75rem 1rem; font-weight: 600; color: #0F172A;">
                                         <?= $ro['tailoring_price'] > 0 ? formatPrice($ro['tailoring_price']) : 'قيد التسعير' ?>
                                     </td>
                                     <td style="padding: 0.75rem 1rem; text-align: center;">
                                         <div style="display: inline-flex; gap: 0.35rem; align-items: center; justify-content: center;" onclick="event.stopPropagation();">
+                                            <?php if (in_array($ro['status'], ['rejected', 'cancelled'], true)): ?>
+                                                <a href="<?= htmlspecialchars(getBaseUrl('modules/customer/create-order.php?reorder_id=' . $ro['id'])) ?>" class="btn-icon-only btn-sm btn-primary" title="إعادة الطلب واختيار خياط آخر">
+                                                    <i class="fas fa-rotate-right"></i>
+                                                </a>
+                                            <?php endif; ?>
                                             <a href="<?= htmlspecialchars(getBaseUrl('modules/customer/order-details.php?id=' . $ro['id'])) ?>" class="btn-icon-only btn-sm" title="تفاصيل الطلب">
                                                 <i class="fas fa-file-invoice"></i>
                                             </a>
                                             <a href="<?= htmlspecialchars(getBaseUrl('modules/customer/order-tracking.php?id=' . $ro['id'])) ?>" class="btn-icon-only btn-sm" title="تتبع مراحل الإنجاز">
                                                 <i class="fas fa-route"></i>
                                             </a>
-                                            <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف الطلب <?= htmlspecialchars($ro['order_number']) ?> نهائياً؟');">
+                                            <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف الطلب <?= htmlspecialchars($ro['order_number']) ?> نهائياً؟');"> <?= getCsrfField() ?>
                                                 <input type="hidden" name="action" value="delete_order">
                                                 <input type="hidden" name="order_id" value="<?= $ro['id'] ?>">
                                                 <button type="submit" class="btn-icon-only btn-sm btn-danger" title="حذف الطلب">
@@ -388,7 +393,7 @@ $custMonthsOrders = array_column(array_values($custMonthsMap), 'orders');
                                 </div>
                                 <div style="font-size: 0.85rem; color: #64748B; display: flex; align-items: center; gap: 0.4rem;">
                                     <i class="fas fa-layer-group"></i>
-                                    <span>المرحلة: <?= renderExecutionStageLabel($ro['execution_stage']) ?></span>
+                                    <span>المرحلة: <?= renderOrderExecutionCell($ro['status'], $ro['execution_stage']) ?></span>
                                 </div>
                                 <div style="font-size: 0.85rem; color: #64748B; display: flex; align-items: center; gap: 0.4rem;">
                                     <i class="fas fa-money-bill-wave"></i>
@@ -396,6 +401,11 @@ $custMonthsOrders = array_column(array_values($custMonthsMap), 'orders');
                                 </div>
                             </div>
                             <div class="card-footer">
+                                <?php if (in_array($ro['status'], ['rejected', 'cancelled'], true)): ?>
+                                    <a href="<?= htmlspecialchars(getBaseUrl('modules/customer/create-order.php?reorder_id=' . $ro['id'])) ?>" class="btn btn-sm btn-primary" style="font-size: 0.8rem;">
+                                        <i class="fas fa-rotate-right"></i> إعادة الطلب
+                                    </a>
+                                <?php endif; ?>
                                 <a href="<?= htmlspecialchars(getBaseUrl('modules/customer/order-details.php?id=' . $ro['id'])) ?>" class="btn btn-sm btn-outline-secondary" style="font-size: 0.8rem;">
                                     <i class="fas fa-eye"></i> التفاصيل
                                 </a>

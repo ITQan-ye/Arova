@@ -642,7 +642,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                 </a>
 
                 <!-- Reset Password to Sequence -->
-                <form method="POST" action="" onsubmit="return confirm('هل أنت متأكد من إعادة تعيين كلمة المرور إلى الرقم التسلسلي (<?= $user['username'] ?>)؟');">
+                <form method="POST" action="" onsubmit="return confirm('هل أنت متأكد من إعادة تعيين كلمة المرور إلى الرقم التسلسلي (<?= $user['username'] ?>)؟');"> <?= getCsrfField() ?>
                     <input type="hidden" name="action" value="reset_password">
                     <button type="submit" class="btn" style="width: 100%; padding: 0.5rem; font-size: 0.82rem; font-weight: 700; color: #D97706; border-color: #FDE68A; background: #FFFBEB;">
                         <i class="fas fa-key"></i> استعادة كلمة المرور الافتراضية
@@ -651,7 +651,7 @@ require_once __DIR__ . '/includes/layout-start.php';
 
                 <!-- Toggle Account Status -->
                 <?php if ($user['id'] !== $adminId): ?>
-                    <form method="POST" action="" onsubmit="return confirm('تأكيد تغيير حالة الحساب؟');">
+                    <form method="POST" action="" onsubmit="return confirm('تأكيد تغيير حالة الحساب؟');"> <?= getCsrfField() ?>
                         <input type="hidden" name="action" value="toggle_status">
                         <?php if ($user['status'] === 'active'): ?>
                             <button type="submit" class="btn" style="width: 100%; padding: 0.5rem; font-size: 0.82rem; font-weight: 700; color: #DC2626; border-color: #FECACA; background: #FEF2F2;">
@@ -665,7 +665,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                     </form>
 
                     <!-- Delete Account Button -->
-                    <form method="POST" action="" onsubmit="return confirm('هل أنت متأكد تماماً من حذف هذا الحساب نهائياً من النظام؟ لا يمكن التراجع عن هذا الإجراء.');">
+                    <form method="POST" action="" onsubmit="return confirm('هل أنت متأكد تماماً من حذف هذا الحساب نهائياً من النظام؟ لا يمكن التراجع عن هذا الإجراء.');"> <?= getCsrfField() ?>
                         <input type="hidden" name="action" value="delete_user">
                         <button type="submit" class="btn btn-danger" style="width: 100%; padding: 0.5rem; font-size: 0.82rem; font-weight: 700;">
                             <i class="fas fa-trash-can"></i> حذف الحساب نهائياً

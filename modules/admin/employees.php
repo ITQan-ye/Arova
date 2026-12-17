@@ -159,7 +159,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                                         <i class="fas fa-pen-to-square"></i>
                                     </a>
                                     <!-- Delete Employee Button -->
-                                    <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف حساب الموظف نهائياً؟');">
+                                    <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف حساب الموظف نهائياً؟');"> <?= getCsrfField() ?>
                                         <input type="hidden" name="action" value="delete_employee">
                                         <input type="hidden" name="employee_id" value="<?= $emp['id'] ?>">
                                         <button type="submit" class="btn-icon-only" style="width: 28px; height: 28px; font-size: 0.75rem; color: #DC2626;" title="حذف نهائي">

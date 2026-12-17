@@ -194,7 +194,10 @@ $accountMenus = ['profile', 'reviews', 'change-password', 'settings'];
                     <a href="<?= htmlspecialchars(getBaseUrl('modules/tailor/payments.php')) ?>" 
                        class="nav-item <?= $activeMenu === 'payments' ? 'active' : '' ?>">
                         <i class="fas fa-file-invoice-dollar"></i>
-                        <span>سجل المقبوضات</span>
+                        <span>الحسابات وتسديد المتاجر</span>
+                        <?php if (($unpaidShopFabricsCount ?? 0) > 0): ?>
+                            <span class="nav-item-badge" style="background:#DC2626; color:#fff; font-weight:700;"><?= $unpaidShopFabricsCount ?></span>
+                        <?php endif; ?>
                     </a>
                     <a href="<?= htmlspecialchars(getBaseUrl('modules/tailor/record-payment.php')) ?>" 
                        class="nav-item <?= $activeMenu === 'record-payment' ? 'active' : '' ?>">

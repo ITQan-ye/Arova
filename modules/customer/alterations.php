@@ -114,7 +114,7 @@ $alterations = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                         <a href="order-details.php?id=<?= $alt['order_id'] ?>" class="btn-icon-only btn-sm" title="تفاصيل الطلب">
                                             <i class="fas fa-file-invoice"></i>
                                         </a>
-                                        <form method="POST" action="" onsubmit="return confirm('تأكيد حذف طلب التعديل هذا نهائياً؟');" style="display: inline;">
+                                        <form method="POST" action="" onsubmit="return confirm('تأكيد حذف طلب التعديل هذا نهائياً؟');" style="display: inline;"> <?= getCsrfField() ?>
                                             <input type="hidden" name="delete_alteration_id" value="<?= $alt['id'] ?>">
                                             <button type="submit" class="btn-icon-only btn-sm btn-danger" title="حذف طلب التعديل">
                                                 <i class="fas fa-trash-alt"></i>

@@ -209,9 +209,11 @@ flowchart TD
                        └──> [preparing]
                               └──> [ready]
                                      └──> [sent_to_tailor]
-                                            └──> [received_by_tailor]
+                                            ├──> [received_by_tailor] (يسمح ببدء القص)
+                                            └──> [rejected_by_tailor] (مرفوض لعدم الملاءمة)
+                                                   └──> [replaced] + سجل قماش جديد [awaiting_shop_review]
 ```
-*(في مسار قماش العميلة: ينتقل مباشرة من `customer_provided` إلى `received_by_tailor` بتأكيد الخياط).*
+*(في مسار قماش العميلة: ينتقل مباشرة من `customer_provided` إلى `received_by_tailor` بتأكيد الخياط، أو يُرفض مع طلب البديل).*
 
 ### 3.3 قواعد التحقق البرمجية (Server-Side State Transition Rules)
 1. **Rule-01**: لا يمكن حجز موعد إلا إذا كان الطلب في حالة `accepted` أو `awaiting_appointment`.

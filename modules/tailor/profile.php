@@ -26,28 +26,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $errors[] = 'يرجى تحديد المدينة.';
     }
 
-    if (empty($errors)) {
-        // Handle Profile / Atelier Image Upload
-        $shopImage = $tailor['shop_image'] ?? null;
-        if (isset($_FILES['shop_image']) && $_FILES['shop_image']['error'] === UPLOAD_ERR_OK) {
-            $file = $_FILES['shop_image'];
-            $allowedExts = ['jpg', 'jpeg', 'png', 'webp'];
-            $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-            if (in_array($ext, $allowedExts) && $file['size'] <= 5 * 1024 * 1024) {
-                $dir = ROOT_PATH . '/uploads/tailors/';
-                if (!is_dir($dir)) {
-                    @mkdir($dir, 0777, true);
-                }
-                $filename = 'tailor_' . $tailorId . '_' . time() . '.' . $ext;
-                if (move_uploaded_file($file['tmp_name'], $dir . $filename)) {
-                    $shopImage = $filename;
-                    // Also mirror to public/uploads
-                    $pubDir = ROOT_PATH . '/public/uploads/tailors/';
-                    if (!is_dir($pubDir)) @mkdir($pubDir, 0777, true);
-                    @copy($dir . $filename, $pubDir . $filename);
-                }
-            }
+    // Handle Profile / Atelier Image Upload (MIME + getimagesize verified)
+    $shopImage = $tailor['shop_image'] ?? null;
+    if (empty($errors) && isset($_FILES['shop_image']) && $_FILES['shop_image']['error'] !== UPLOAD_ERR_NO_FILE) {
+        $upRes = uploadValidatedImage($_FILES['shop_image'], 'tailors', 'tailor_' . $tailorId, 5, true);
+        if ($upRes['success']) {
+            $shopImage = $upRes['filename'];
+        } else {
+            $errors[] = $upRes['error'];
         }
+    }
+
+    if (empty($errors)) {
 
         // Update Tailor Table
         $updT = $db->prepare("
@@ -113,7 +103,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                 </div>
             </div>
             <div class="detail-panel-body" style="padding: 1.25rem;">
-                <form method="POST" action="" id="tailorProfileForm" enctype="multipart/form-data">
+                <form method="POST" action="" id="tailorProfileForm" enctype="multipart/form-data"> <?= getCsrfField() ?>
                     
                     <!-- Avatar / Atelier Image Preview & Upload -->
                     <div style="display: flex; gap: 1.25rem; align-items: center; margin-bottom: 1.5rem; background: #F8FAFC; padding: 1rem; border-radius: 8px; border: 1px solid #E2E8F0;">

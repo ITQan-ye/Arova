@@ -17,7 +17,7 @@ $isDashboard = ($activeMenu === 'dashboard');
 // Menu group mappings
 $fabricsMenus = ['fabrics', 'add-fabric', 'edit-fabric', 'inventory'];
 $ordersMenus = ['orders', 'pending-orders', 'order-details'];
-$accountMenus = ['payments', 'profile', 'settings', 'change-password'];
+$accountMenus = ['payments', 'notifications', 'profile', 'settings', 'change-password'];
 ?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -30,7 +30,7 @@ $accountMenus = ['payments', 'profile', 'settings', 'change-password'];
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     
     <!-- Design System Styles -->
@@ -44,165 +44,206 @@ $accountMenus = ['payments', 'profile', 'settings', 'change-password'];
 <body>
 
 <div class="dashboard-shell">
-    
-    <!-- Mobile Sidebar Backdrop -->
-    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
-    <!-- Sticky Sidebar -->
+    <!-- Sticky Sidebar with Collapsible Accordion Navigation -->
     <aside class="sidebar" id="shopSidebar">
         <div class="sidebar-header">
-            <div class="sidebar-brand">
-                <i class="fas fa-layer-group" style="color: #059669; font-size: 1.15rem;"></i>
-                <span style="font-weight: 800;"><?= htmlspecialchars(APP_NAME) ?></span>
-                <span style="font-size: 0.65rem; background: #059669; color: #FFF; padding: 2px 6px; border-radius: 4px; font-weight: 700;">المتجر</span>
-            </div>
-            <button class="sidebar-toggle-btn" id="sidebarCloseBtn" aria-label="إغلاق القائمة">
-                <i class="fas fa-xmark"></i>
-            </button>
+            <a href="<?= htmlspecialchars(getBaseUrl('modules/fabric-shop/dashboard.php')) ?>" class="sidebar-brand">
+                <img src="<?= asset('img/logo.png') ?>" alt="<?= APP_NAME ?>" class="site-header-logo">
+                <span><?= htmlspecialchars(APP_NAME_AR) ?></span>
+            </a>
         </div>
 
         <nav class="sidebar-nav">
-            <!-- 1. الرئيسية: عنصر أساسي ومستقل ولا يعتبر فرعياً -->
-            <div class="nav-section-title">لوحة التحكم</div>
-            <a href="<?= htmlspecialchars(getBaseUrl('modules/fabric-shop/dashboard.php')) ?>" class="nav-item nav-item-standalone <?= $isDashboard ? 'active' : '' ?>">
+            <!-- 1. الرئيسية -->
+            <a href="<?= htmlspecialchars(getBaseUrl('modules/fabric-shop/dashboard.php')) ?>" 
+               class="nav-item nav-item-standalone <?= $isDashboard ? 'active' : '' ?>">
                 <i class="fas fa-home"></i>
                 <span>الرئيسية</span>
             </a>
 
-            <!-- 2. الأقمشة والخامات -->
-            <div class="nav-group <?= in_array($activeMenu, $fabricsMenus) ? 'open' : '' ?>">
+            <!-- 2. الخامات والأقمشة (Collapsible) -->
+            <div class="nav-group <?= in_array($activeMenu, $fabricsMenus) ? '' : 'collapsed' ?>" data-group="fabrics">
                 <div class="nav-group-header">
-                    <div class="nav-group-title">
+                    <span class="group-title">
                         <i class="fas fa-scroll group-icon"></i>
                         <span>الخامات والأقمشة</span>
-                    </div>
-                    <i class="fas fa-chevron-down nav-group-arrow"></i>
+                    </span>
+                    <i class="fas fa-chevron-down group-toggle-icon"></i>
                 </div>
                 <div class="nav-group-items">
-                    <a href="<?= htmlspecialchars(getBaseUrl('modules/fabric-shop/fabrics.php')) ?>" class="nav-sub-item <?= $activeMenu === 'fabrics' ? 'active' : '' ?>">
-                        <span>قائمة الأقمشة المعروضة</span>
+                    <a href="<?= htmlspecialchars(getBaseUrl('modules/fabric-shop/fabrics.php')) ?>" 
+                       class="nav-item <?= in_array($activeMenu, ['fabrics', 'edit-fabric']) ? 'active' : '' ?>">
+                        <i class="fas fa-layer-group"></i>
+                        <span>قائمة الأقمشة</span>
                     </a>
-                    <a href="<?= htmlspecialchars(getBaseUrl('modules/fabric-shop/add-fabric.php')) ?>" class="nav-sub-item <?= $activeMenu === 'add-fabric' ? 'active' : '' ?>">
+                    <a href="<?= htmlspecialchars(getBaseUrl('modules/fabric-shop/add-fabric.php')) ?>" 
+                       class="nav-item <?= $activeMenu === 'add-fabric' ? 'active' : '' ?>">
+                        <i class="fas fa-plus-circle"></i>
                         <span>إضافة قماش جديد</span>
                     </a>
-                    <a href="<?= htmlspecialchars(getBaseUrl('modules/fabric-shop/inventory.php')) ?>" class="nav-sub-item <?= $activeMenu === 'inventory' ? 'active' : '' ?>">
+                    <a href="<?= htmlspecialchars(getBaseUrl('modules/fabric-shop/inventory.php')) ?>" 
+                       class="nav-item <?= $activeMenu === 'inventory' ? 'active' : '' ?>">
+                        <i class="fas fa-boxes-stacked"></i>
                         <span>جرد المخزون والأمتار</span>
                     </a>
                 </div>
             </div>
 
-            <!-- 3. طلبات التوريد -->
-            <div class="nav-group <?= in_array($activeMenu, $ordersMenus) ? 'open' : '' ?>">
+            <!-- 3. طلبات التوريد (Collapsible) -->
+            <div class="nav-group <?= in_array($activeMenu, $ordersMenus) ? '' : 'collapsed' ?>" data-group="orders">
                 <div class="nav-group-header">
-                    <div class="nav-group-title">
+                    <span class="group-title">
                         <i class="fas fa-truck-ramp-box group-icon"></i>
                         <span>طلبات التوريد</span>
-                        <?php if ($pendingSupplyRequests > 0): ?>
-                            <span class="nav-badge" style="background: #059669; color: #fff; font-size: 0.65rem; padding: 1px 6px; border-radius: 10px; margin-right: 0.4rem; font-weight: 700;"><?= $pendingSupplyRequests ?></span>
-                        <?php endif; ?>
-                    </div>
-                    <i class="fas fa-chevron-down nav-group-arrow"></i>
+                    </span>
+                    <i class="fas fa-chevron-down group-toggle-icon"></i>
                 </div>
                 <div class="nav-group-items">
-                    <a href="<?= htmlspecialchars(getBaseUrl('modules/fabric-shop/orders.php')) ?>" class="nav-sub-item <?= $activeMenu === 'orders' ? 'active' : '' ?>">
-                        <span>كافة طلبات التوريد</span>
+                    <a href="<?= htmlspecialchars(getBaseUrl('modules/fabric-shop/orders.php?status=awaiting_shop_review')) ?>" 
+                       class="nav-item <?= ($activeMenu === 'orders' && ($_GET['status'] ?? '') === 'awaiting_shop_review') ? 'active' : '' ?>">
+                        <i class="fas fa-inbox"></i>
+                        <span>طلبات جديدة</span>
+                        <?php if ($pendingSupplyRequests > 0): ?>
+                            <span class="nav-item-badge" style="background:#EF4444; color:#fff; font-weight:700;"><?= $pendingSupplyRequests ?></span>
+                        <?php endif; ?>
                     </a>
-                    <a href="<?= htmlspecialchars(getBaseUrl('modules/fabric-shop/orders.php?status=requested')) ?>" class="nav-sub-item <?= ($activeMenu === 'orders' && ($_GET['status'] ?? '') === 'requested') ? 'active' : '' ?>">
-                        <span>طلبات جديدة بانتظار التجهيز</span>
+                    <a href="<?= htmlspecialchars(getBaseUrl('modules/fabric-shop/orders.php')) ?>" 
+                       class="nav-item <?= (($activeMenu === 'orders' && ($_GET['status'] ?? '') !== 'awaiting_shop_review') || $activeMenu === 'order-details') ? 'active' : '' ?>">
+                        <i class="fas fa-list-check"></i>
+                        <span>كافة طلبات التوريد</span>
                     </a>
                 </div>
             </div>
 
-            <!-- 4. الحساب والمالية -->
-            <div class="nav-group <?= in_array($activeMenu, $accountMenus) ? 'open' : '' ?>">
+            <!-- 4. الحساب والمالية (Collapsible) -->
+            <div class="nav-group <?= in_array($activeMenu, $accountMenus) ? '' : 'collapsed' ?>" data-group="account">
                 <div class="nav-group-header">
-                    <div class="nav-group-title">
-                        <i class="fas fa-wallet group-icon"></i>
-                        <span>الحساب والمالية</span>
-                    </div>
-                    <i class="fas fa-chevron-down nav-group-arrow"></i>
+                    <span class="group-title">
+                        <i class="fas fa-store group-icon"></i>
+                        <span>إدارة المتجر والمالية</span>
+                    </span>
+                    <i class="fas fa-chevron-down group-toggle-icon"></i>
                 </div>
                 <div class="nav-group-items">
-                    <a href="<?= htmlspecialchars(getBaseUrl('modules/fabric-shop/payments.php')) ?>" class="nav-sub-item <?= $activeMenu === 'payments' ? 'active' : '' ?>">
+                    <a href="<?= htmlspecialchars(getBaseUrl('modules/fabric-shop/payments.php')) ?>" 
+                       class="nav-item <?= $activeMenu === 'payments' ? 'active' : '' ?>">
+                        <i class="fas fa-file-invoice-dollar"></i>
                         <span>المبيعات والمستحقات</span>
                     </a>
-                    <a href="<?= htmlspecialchars(getBaseUrl('modules/fabric-shop/notifications.php')) ?>" class="nav-sub-item <?= $activeMenu === 'notifications' ? 'active' : '' ?>">
+                    <a href="<?= htmlspecialchars(getBaseUrl('modules/fabric-shop/notifications.php')) ?>" 
+                       class="nav-item <?= $activeMenu === 'notifications' ? 'active' : '' ?>">
+                        <i class="fas fa-bell"></i>
                         <span>مركز التنبيهات</span>
                         <?php if ($unreadNotifications > 0): ?>
-                            <span class="badge badge-danger" style="font-size: 0.65rem; padding: 0.15rem 0.4rem; margin-right: auto;"><?= $unreadNotifications ?></span>
+                            <span class="nav-item-badge" style="background:#DC2626; color:#fff; font-weight:700;"><?= $unreadNotifications ?></span>
                         <?php endif; ?>
                     </a>
-                    <a href="<?= htmlspecialchars(getBaseUrl('modules/fabric-shop/profile.php')) ?>" class="nav-sub-item <?= $activeMenu === 'profile' ? 'active' : '' ?>">
+                    <a href="<?= htmlspecialchars(getBaseUrl('modules/fabric-shop/profile.php')) ?>" 
+                       class="nav-item <?= $activeMenu === 'profile' ? 'active' : '' ?>">
+                        <i class="fas fa-id-card"></i>
                         <span>الملف التعريفي للمتجر</span>
                     </a>
-                    <a href="<?= htmlspecialchars(getBaseUrl('modules/fabric-shop/settings.php')) ?>" class="nav-sub-item <?= $activeMenu === 'settings' ? 'active' : '' ?>">
-                        <span>إعدادات المتجر والتوصيل</span>
+                    <a href="<?= htmlspecialchars(getBaseUrl('modules/fabric-shop/settings.php')) ?>" 
+                       class="nav-item <?= $activeMenu === 'settings' ? 'active' : '' ?>">
+                        <i class="fas fa-sliders"></i>
+                        <span>إعدادات المتجر التشغيلية</span>
                     </a>
-                    <a href="<?= htmlspecialchars(getBaseUrl('modules/fabric-shop/change-password.php')) ?>" class="nav-sub-item <?= $activeMenu === 'change-password' ? 'active' : '' ?>">
+                    <a href="<?= htmlspecialchars(getBaseUrl('modules/fabric-shop/change-password.php')) ?>" 
+                       class="nav-item <?= $activeMenu === 'change-password' ? 'active' : '' ?>">
+                        <i class="fas fa-key"></i>
                         <span>تغيير كلمة المرور</span>
                     </a>
                 </div>
             </div>
 
-            <div class="nav-section-title" style="margin-top: 1rem;">المنصة العامة</div>
-            <a href="<?= htmlspecialchars(getBaseUrl('index.php')) ?>" class="nav-item" target="_blank">
-                <i class="fas fa-arrow-up-right-from-square"></i>
-                <span>زيارة واجهة المنصة</span>
-            </a>
-            <a href="<?= htmlspecialchars(getBaseUrl('shop-details.php?id=' . $shopId)) ?>" class="nav-item" target="_blank">
-                <i class="fas fa-store"></i>
-                <span>معاينة متجري بالدليل</span>
-            </a>
+            <!-- 5. المنصة العامة (Collapsible) -->
+            <div class="nav-group collapsed" data-group="platform">
+                <div class="nav-group-header">
+                    <span class="group-title">
+                        <i class="fas fa-globe group-icon"></i>
+                        <span>المنصة العامة</span>
+                    </span>
+                    <i class="fas fa-chevron-down group-toggle-icon"></i>
+                </div>
+                <div class="nav-group-items">
+                    <a href="<?= htmlspecialchars(getBaseUrl('shop-details.php?id=' . $shopId)) ?>" class="nav-item" target="_blank">
+                        <i class="fas fa-store"></i>
+                        <span>معاينة متجري بالدليل</span>
+                    </a>
+                    <a href="<?= htmlspecialchars(getBaseUrl('index.php')) ?>" class="nav-item" target="_blank">
+                        <i class="fas fa-arrow-up-right-from-square"></i>
+                        <span>زيارة واجهة المنصة</span>
+                    </a>
+                </div>
+            </div>
         </nav>
 
         <div class="sidebar-footer">
-            <div class="sidebar-user">
-                <div class="sidebar-user-avatar" style="background: #059669; color: #FFF; font-weight: 700;">
-                    <?= mb_substr($shop['shop_name'] ?? $currentUser['full_name'], 0, 1) ?>
+            <div class="user-mini">
+                <div class="user-mini-avatar" style="background: rgba(5, 150, 105, 0.2); color: #10B981;">
+                    <i class="fas fa-store"></i>
                 </div>
-                <div class="sidebar-user-info">
-                    <div class="sidebar-user-name"><?= htmlspecialchars($shop['shop_name'] ?? $currentUser['full_name']) ?></div>
-                    <div class="sidebar-user-role">متجر أقمشة • <?= htmlspecialchars($currentUser['username'] ?? '') ?></div>
+                <div class="user-mini-info">
+                    <div class="user-mini-name"><?= htmlspecialchars($shop['shop_name'] ?? $currentUser['full_name']) ?></div>
                 </div>
             </div>
+            <a href="<?= htmlspecialchars(getBaseUrl('auth/logout.php')) ?>" class="topbar-icon-btn topbar-btn-danger" title="تسجيل الخروج" style="border:none; background:transparent; color:#C4B9BE;">
+                <i class="fas fa-power-off"></i>
+            </a>
         </div>
     </aside>
 
-    <!-- Main Content Shell -->
+    <!-- Mobile Drawer Backdrop -->
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <!-- Main Workspace -->
     <div class="main-content">
-        
-        <!-- Master Unified Topbar -->
+
+        <!-- Topbar -->
         <header class="topbar">
-            <div class="topbar-left">
-                <button class="mobile-toggle" id="sidebarToggle" aria-label="تبديل القائمة">
+            <div class="topbar-right">
+                <button class="sidebar-toggle-btn" id="sidebarToggle" title="تبديل القائمة الجانبية">
                     <i class="fas fa-bars"></i>
                 </button>
-                <div class="topbar-title-area">
-                    <span class="topbar-breadcrumb"><?= htmlspecialchars(APP_NAME_AR) ?></span>
-                    <span class="topbar-separator">/</span>
-                    <span class="topbar-current"><?= htmlspecialchars($pageTitle) ?></span>
+                <div style="font-weight: 700; font-size: 0.9rem; color: #1E293B; display: flex; align-items: center; gap: 0.5rem;">
+                    <span><?= htmlspecialchars($shop['shop_name'] ?? 'متجر الأقمشة') ?></span>
                 </div>
             </div>
 
-            <!-- Far-Left Topbar Actions (Notifications + User Dropdown) -->
-            <div class="topbar-right">
+            <!-- Left side of topbar (RTL End): Quick Actions, Notifications & User Dropdown -->
+            <div class="topbar-left">
                 <div class="topbar-actions">
+                    <a href="<?= htmlspecialchars(getBaseUrl('modules/fabric-shop/add-fabric.php')) ?>" 
+                       class="topbar-notif-btn" 
+                       title="إضافة قماش جديد">
+                        <i class="fas fa-plus"></i>
+                    </a>
+
+                    <a href="<?= htmlspecialchars(getBaseUrl('shop-details.php?id=' . $shopId)) ?>" 
+                       class="topbar-notif-btn" 
+                       title="معاينة متجري بالدليل العام" 
+                       target="_blank">
+                        <i class="fas fa-arrow-up-right-from-square"></i>
+                    </a>
+
                     <!-- Notifications Icon -->
-                    <a href="<?= htmlspecialchars(getBaseUrl('modules/fabric-shop/notifications.php')) ?>" class="topbar-notif-btn" title="مركز التنبيهات والإشعارات">
+                    <a href="<?= htmlspecialchars(getBaseUrl('modules/fabric-shop/notifications.php')) ?>" 
+                       class="topbar-notif-btn" 
+                       title="مركز التنبيهات والإشعارات">
                         <i class="fas fa-bell"></i>
                         <?php if ($unreadNotifications > 0): ?>
                             <span class="topbar-notif-badge"><?= $unreadNotifications ?></span>
                         <?php endif; ?>
                     </a>
 
-                    <!-- User Profile Dropdown Menu -->
+                    <!-- User Profile Dropdown -->
                     <div class="user-dropdown" id="shopUserDropdown">
                         <button type="button" class="user-dropdown-toggle" id="shopUserDropdownBtn" aria-label="حساب المتجر">
-                            <span class="user-dropdown-avatar" style="background: #059669; color: #FFF; font-weight: 700;">
-                                <?= mb_substr($shop['shop_name'] ?? $currentUser['full_name'], 0, 1) ?>
+                            <span class="user-dropdown-avatar">
+                                <i class="fas fa-store" style="font-size: 0.72rem;"></i>
                             </span>
-                            <span class="user-dropdown-name"><?= htmlspecialchars($shop['shop_name'] ?? $currentUser['full_name']) ?></span>
-                            <i class="fas fa-chevron-down" style="font-size: 0.7rem; color: #64748B;"></i>
+                            <i class="fas fa-chevron-down user-dropdown-chevron"></i>
                         </button>
 
                         <div class="user-dropdown-menu">
@@ -216,11 +257,11 @@ $accountMenus = ['payments', 'profile', 'settings', 'change-password'];
                             </a>
                             <a href="<?= htmlspecialchars(getBaseUrl('modules/fabric-shop/inventory.php')) ?>" class="user-dropdown-item">
                                 <i class="fas fa-boxes-stacked"></i>
-                                <span>جرد المخزون</span>
+                                <span>جرد المخزون والأمتار</span>
                             </a>
                             <a href="<?= htmlspecialchars(getBaseUrl('modules/fabric-shop/settings.php')) ?>" class="user-dropdown-item">
                                 <i class="fas fa-sliders"></i>
-                                <span>إعدادات المتجر</span>
+                                <span>إعدادات المتجر التشغيلية</span>
                             </a>
                             <a href="<?= htmlspecialchars(getBaseUrl('modules/fabric-shop/change-password.php')) ?>" class="user-dropdown-item">
                                 <i class="fas fa-key"></i>
@@ -240,10 +281,10 @@ $accountMenus = ['payments', 'profile', 'settings', 'change-password'];
         <!-- Body Container -->
         <div class="body-container">
 
-            <!-- Unified Page Header (Right: Back + Breadcrumbs | Left: Actions) -->
+            <!-- Unified Minimal Page Header (Right: Back + Breadcrumbs | Left: Actions) -->
             <div class="page-header">
                 <div class="page-header-right">
-                    <?php if (!$isDashboard): ?>
+                    <?php if (!$isDashboard && ($hasBackButton ?? true)): ?>
                         <button class="back-btn" onclick="window.history.length > 1 ? window.history.back() : window.location.href='<?= htmlspecialchars(getBaseUrl('modules/fabric-shop/dashboard.php')) ?>';" title="رجوع">
                             <i class="fas fa-arrow-right"></i>
                         </button>
@@ -264,6 +305,7 @@ $accountMenus = ['payments', 'profile', 'settings', 'change-password'];
                             <span class="breadcrumb-current"><?= htmlspecialchars($pageTitle) ?></span>
                         <?php endif; ?>
                     </nav>
+                    <?= $pageBadgeHtml ?? '' ?>
                 </div>
 
                 <div class="page-actions">
@@ -273,17 +315,23 @@ $accountMenus = ['payments', 'profile', 'settings', 'change-password'];
 
             <!-- Flash Alert Messages -->
             <?php if (!empty($_SESSION['flash_success'])): ?>
-                <div class="alert alert-success" style="background:#ECFDF5; border:1px solid #A7F3D0; color:#065F46; padding:0.75rem 1rem; border-radius:6px; margin-bottom:1rem; display:flex; align-items:center; gap:0.6rem; font-size:0.85rem;">
-                    <i class="fas fa-circle-check" style="font-size:1.1rem; color:#059669;"></i>
-                    <div><?= $_SESSION['flash_success'] ?></div>
+                <div class="alert alert-success" style="padding: 0.65rem 1rem; border-radius: 5px; background: #ECFDF5; border: 1px solid #A7F3D0; color: #065F46; display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; margin-bottom: 1rem;">
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                        <i class="fas fa-check-circle" style="color: #10B981;"></i>
+                        <span><?= htmlspecialchars($_SESSION['flash_success']) ?></span>
+                    </div>
+                    <button type="button" onclick="this.parentElement.remove();" style="border:none; background:none; cursor:pointer; color:#065F46;"><i class="fas fa-times"></i></button>
                 </div>
                 <?php unset($_SESSION['flash_success']); ?>
             <?php endif; ?>
 
             <?php if (!empty($_SESSION['flash_error'])): ?>
-                <div class="alert alert-danger" style="background:#FEF2F2; border:1px solid #FECACA; color:#991B1B; padding:0.75rem 1rem; border-radius:6px; margin-bottom:1rem; display:flex; align-items:center; gap:0.6rem; font-size:0.85rem;">
-                    <i class="fas fa-circle-exclamation" style="font-size:1.1rem; color:#DC2626;"></i>
-                    <div><?= $_SESSION['flash_error'] ?></div>
+                <div class="alert alert-danger" style="padding: 0.65rem 1rem; border-radius: 5px; background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; margin-bottom: 1rem;">
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                        <i class="fas fa-exclamation-triangle" style="color: #EF4444;"></i>
+                        <span><?= htmlspecialchars($_SESSION['flash_error']) ?></span>
+                    </div>
+                    <button type="button" onclick="this.parentElement.remove();" style="border:none; background:none; cursor:pointer; color:#991B1B;"><i class="fas fa-times"></i></button>
                 </div>
                 <?php unset($_SESSION['flash_error']); ?>
             <?php endif; ?>

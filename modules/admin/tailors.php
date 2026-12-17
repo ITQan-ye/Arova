@@ -223,7 +223,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                                     </a>
 
                                     <!-- Quick Toggle Verification -->
-                                    <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد تغيير حالة التوثيق للخياط؟');">
+                                    <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد تغيير حالة التوثيق للخياط؟');"> <?= getCsrfField() ?>
                                         <input type="hidden" name="action" value="toggle_verify">
                                         <input type="hidden" name="tailor_id" value="<?= $t['id'] ?>">
                                         <?php if ($t['is_verified']): ?>
@@ -238,7 +238,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                                     </form>
 
                                     <!-- Delete Tailor Button -->
-                                    <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف الخياط نهائياً مع حسابه؟');">
+                                    <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف الخياط نهائياً مع حسابه؟');"> <?= getCsrfField() ?>
                                         <input type="hidden" name="action" value="delete_tailor">
                                         <input type="hidden" name="tailor_id" value="<?= $t['id'] ?>">
                                         <button type="submit" class="btn btn-outline-danger" style="width: 28px; height: 28px; font-size: 0.75rem; color: #DC2626;" title="حذف نهائي">
@@ -299,7 +299,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                         <a href="edit-user.php?id=<?= $t['user_id'] ?>" class="btn-icon-only" style="width: 28px; height: 28px; font-size: 0.75rem;" title="تعديل">
                             <i class="fas fa-pen-to-square"></i>
                         </a>
-                        <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف الخياط نهائياً؟');">
+                        <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف الخياط نهائياً؟');"> <?= getCsrfField() ?>
                             <input type="hidden" name="action" value="delete_tailor">
                             <input type="hidden" name="tailor_id" value="<?= $t['id'] ?>">
                             <button type="submit" class="btn-icon-only" style="width: 28px; height: 28px; font-size: 0.75rem; color: #DC2626;" title="حذف نهائي">

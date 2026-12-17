@@ -8,25 +8,8 @@ defined('AROVA_ACCESS') or define('AROVA_ACCESS', true);
 require_once __DIR__ . '/includes/bootstrap.php';
 require_once __DIR__ . '/../../includes/admin-helpers.php';
 
-// Handle Delete Order Action
-if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action']) && $_POST['action'] === 'delete_order') {
-    $oId = (int)($_POST['order_id'] ?? 0);
-    if ($oId > 0) {
-        $check = $db->prepare("SELECT id, order_number FROM orders WHERE id = ? AND tailor_id = ?");
-        $check->execute([$oId, $tailorId]);
-        $row = $check->fetch(PDO::FETCH_ASSOC);
-        if ($row) {
-            try {
-                deleteOrderCascade($db, $oId);
-                $_SESSION['flash_success'] = "تم حذف الطلب رقم ({$row['order_number']}) وكافة ملحقاته بنجاح.";
-            } catch (Exception $e) {
-                $_SESSION['flash_error'] = "تعذر حذف الطلب: " . $e->getMessage();
-            }
-        }
-    }
-    header("Location: orders.php" . (!empty($_SERVER['QUERY_STRING']) ? '?' . $_SERVER['QUERY_STRING'] : ''));
-    exit;
-}
+// Order deletion is intentionally disallowed from the Tailor portal.
+// Tailors can review and accept or reject orders via order-review.php.
 
 $activeMenu = (isset($_GET['status']) && $_GET['status'] === 'pending_tailor_review') ? 'pending-orders' : 'orders';
 $pageTitle = ($activeMenu === 'pending-orders') ? 'طلبات بانتظار مراجعة وقبول الخياط' : 'إدارة ومتابعة طلبات التفصيل';
@@ -219,9 +202,15 @@ require_once __DIR__ . '/includes/layout-start.php';
                                     <?= renderTailorOrderStatusBadge($o['status']) ?>
                                 </td>
                                 <td>
-                                    <span style="font-size: 0.78rem; color: #475569;">
-                                        <?= renderTailorExecutionStageLabel($o['execution_stage']) ?>
-                                    </span>
+                                    <?php if ($o['status'] === 'rejected'): ?>
+                                        <span style="font-size: 0.78rem; color: #DC2626; font-weight: 700;">مرفوض / معتذر عنه</span>
+                                    <?php elseif ($o['status'] === 'cancelled'): ?>
+                                        <span style="font-size: 0.78rem; color: #64748B; font-weight: 700;">ملغي</span>
+                                    <?php else: ?>
+                                        <span style="font-size: 0.78rem; color: #475569;">
+                                            <?= renderTailorExecutionStageLabel($o['execution_stage']) ?>
+                                        </span>
+                                    <?php endif; ?>
                                 </td>
                                 <td>
                                     <?= $o['delivery_date'] ? date('Y-m-d', strtotime($o['delivery_date'])) : '<span style="color:#94A3B8;">قيد التحديد</span>' ?>
@@ -236,21 +225,16 @@ require_once __DIR__ . '/includes/layout-start.php';
                                 <td style="text-align: center;">
                                     <div style="display: flex; gap: 0.35rem; justify-content: center;" onclick="event.stopPropagation();">
                                         <?php if ($o['status'] === 'pending_tailor_review'): ?>
-                                            <a href="order-review.php?id=<?= $o['id'] ?>" class="btn-icon-only btn-sm btn-primary" title="مراجعة وقبول الطلب">
-                                                <i class="fas fa-file-pen"></i>
+                                            <a href="order-review.php?id=<?= $o['id'] ?>&decision=accept" class="btn-icon-only btn-sm btn-success" style="background:#059669 !important;border-color:#059669 !important;color:#fff !important;" title="قبول الطلب">
+                                                <i class="fas fa-check"></i>
                                             </a>
-                                        <?php else: ?>
-                                            <a href="order-details.php?id=<?= $o['id'] ?>" class="btn-icon-only btn-sm" title="عرض التفاصيل الكاملة">
-                                                <i class="fas fa-eye"></i>
+                                            <a href="order-review.php?id=<?= $o['id'] ?>&decision=reject" class="btn-icon-only btn-sm btn-danger" title="رفض / اعتذار عن الطلب">
+                                                <i class="fas fa-xmark"></i>
                                             </a>
                                         <?php endif; ?>
-                                        <form method="POST" action="" style="display:inline;" onsubmit="return confirm('تأكيد حذف الطلب رقم <?= htmlspecialchars($o['order_number']) ?> وكافة سجلاته وملحقاته نهائياً؟');">
-                                            <input type="hidden" name="action" value="delete_order">
-                                            <input type="hidden" name="order_id" value="<?= $o['id'] ?>">
-                                            <button type="submit" class="btn-icon-only btn-sm btn-danger" title="حذف نهائي للطلب">
-                                                <i class="fas fa-trash-can"></i>
-                                            </button>
-                                        </form>
+                                        <a href="order-details.php?id=<?= $o['id'] ?>" class="btn-icon-only btn-sm" title="عرض التفاصيل الكاملة">
+                                            <i class="fas fa-eye"></i>
+                                        </a>
                                     </div>
                                 </td>
                             </tr>
@@ -289,7 +273,9 @@ require_once __DIR__ . '/includes/layout-start.php';
                     </div>
                     <div style="display: flex; justify-content: space-between;">
                         <span style="color: #64748B;">مرحلة الخياطة:</span>
-                        <span style="color: #334155; font-weight: 600;"><?= renderTailorExecutionStageLabel($o['execution_stage']) ?></span>
+                        <span style="color: <?= $o['status'] === 'rejected' ? '#DC2626' : '#334155' ?>; font-weight: 600;">
+                            <?= $o['status'] === 'rejected' ? 'مرفوض / معتذر عنه' : renderTailorExecutionStageLabel($o['execution_stage']) ?>
+                        </span>
                     </div>
                     <div style="display: flex; justify-content: space-between;">
                         <span style="color: #64748B;">تاريخ التسليم:</span>

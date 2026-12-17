@@ -108,7 +108,7 @@ require_once __DIR__ . '/includes/layout-start.php';
 <!-- Orders Needing Appointments Banner -->
 <?php if (!empty($pendingOrders)): ?>
     <?php foreach ($pendingOrders as $po): ?>
-        <div class="action-alert" style="background: #EFF6FF; border-color: #BFDBFE; border-right-color: #3B82F6;">
+        <div class="action-alert" style="background: #EFF6FF; border-color: #BFDBFE;">
             <div class="action-alert-content">
                 <i class="fas fa-calendar-plus" style="color: #2563EB;"></i>
                 <div>
@@ -178,14 +178,14 @@ require_once __DIR__ . '/includes/layout-start.php';
                                             <i class="fas fa-file-invoice"></i>
                                         </a>
                                         <?php if (in_array($a['status'], ['pending', 'confirmed']) && strtotime($a['appointment_date']) > time()): ?>
-                                            <form method="POST" action="" onsubmit="return confirm('هل أنتِ متأكدة من إلغاء هذا الموعد؟');" style="display: inline;">
+                                            <form method="POST" action="" onsubmit="return confirm('هل أنتِ متأكدة من إلغاء هذا الموعد؟');" style="display: inline;"> <?= getCsrfField() ?>
                                                 <input type="hidden" name="cancel_appointment_id" value="<?= $a['id'] ?>">
                                                 <button type="submit" class="btn-icon-only btn-sm btn-warning" title="إلغاء الموعد">
                                                     <i class="fas fa-calendar-xmark"></i>
                                                 </button>
                                             </form>
                                         <?php endif; ?>
-                                        <form method="POST" action="" onsubmit="return confirm('تأكيد حذف سجل هذا الموعد نهائياً؟');" style="display: inline;">
+                                        <form method="POST" action="" onsubmit="return confirm('تأكيد حذف سجل هذا الموعد نهائياً؟');" style="display: inline;"> <?= getCsrfField() ?>
                                             <input type="hidden" name="delete_appointment_id" value="<?= $a['id'] ?>">
                                             <button type="submit" class="btn-icon-only btn-sm btn-danger" title="حذف نهائي للموعد">
                                                 <i class="fas fa-trash-alt"></i>

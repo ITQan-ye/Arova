@@ -6,7 +6,7 @@
 
 defined('AROVA_ACCESS') or define('AROVA_ACCESS', true);
 require_once __DIR__ . '/includes/bootstrap.php';
-require_once __DIR__ . '/../../../includes/tailor-helpers.php';
+require_once __DIR__ . '/../../includes/tailor-helpers.php';
 
 $ofId = (int)($_GET['id'] ?? 0);
 
@@ -35,93 +35,23 @@ if (!$order) {
     exit;
 }
 
-// Handle Status Updates
+// Handle Status Updates (from either Interactive Stepper icons or Sidebar Select Form)
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action']) && $_POST['action'] === 'update_status') {
     $newStatus = trim($_POST['status'] ?? '');
     $notes = trim($_POST['delivery_notes'] ?? '');
 
-    if (in_array($newStatus, ['requested', 'confirmed', 'ready_for_pickup', 'delivered', 'cancelled'], true)) {
-        $upd = $db->prepare("UPDATE order_fabrics SET status = ?, updated_at = NOW() WHERE id = ?");
-        $upd->execute([$newStatus, $ofId]);
-
-        // If delivered, update order status and execution stage to ready_to_start / cutting
-        if ($newStatus === 'delivered' && in_array($order['main_order_status'], ['approved', 'awaiting_fabric'], true)) {
-            $db->prepare("UPDATE orders SET status = 'ready_to_start', execution_stage = 'cutting', updated_at = NOW() WHERE id = ?")->execute([$order['order_id']]);
+    $updRes = updateShopFabricOrderStatus($db, $ofId, $order, (int)$shopId, (string)($shop['shop_name'] ?? 'المتجر'), (int)$userId, $newStatus, $notes);
+    if (!$updRes['success']) {
+        $_SESSION['flash_error'] = $updRes['error'] ?? 'حالة غير صالحة.';
+    } else {
+        if (empty($updRes['history_saved'])) {
+            $_SESSION['flash_error'] = 'تم تحديث حالة القماش ولكن تعذر حفظ سجل التغيير في القاعدة.';
+        } else {
+            $_SESSION['flash_success'] = 'تم تحديث حالة تجهيز وإرسال القماش بنجاح وإشعار الخياط والعميلة فورياً!';
         }
-
-        // Insert fabric history if table exists
-        try {
-            $db->prepare("
-                INSERT INTO fabric_order_status_history (order_fabric_id, status, notes, changed_by, changed_at)
-                VALUES (?, ?, ?, ?, NOW())
-            ")->execute([$ofId, $newStatus, $notes, $userId]);
-        } catch (PDOException $e) {}
-
-        // Send reciprocal notifications to Customer & Tailor based on status
-        if ($newStatus === 'delivered') {
-            notifyOrderParty(
-                $db,
-                (int)$order['order_id'],
-                'tailor',
-                'وصول وتوريد القماش للمشغل',
-                "تم تسليم وتوريد قماش الطلب ({$order['order_number']}) بنجاح من متجر الأقمشة ({$shop['shop_name']}). أصبح بإمكانكِ الآن البدء في القص والخياطة!",
-                "modules/tailor/execution.php?order_id={$order['order_id']}",
-                'order'
-            );
-            notifyOrderParty(
-                $db,
-                (int)$order['order_id'],
-                'customer',
-                'تسليم القماش للخياط',
-                "تم تسليم قماش فستانكِ للخياط بنجاح للطلب رقم ({$order['order_number']})، وسيبدأ الخياط قريباً في مرحلة القص والتنفيذ.",
-                "modules/customer/order-tracking.php?id={$order['order_id']}",
-                'order'
-            );
-        } elseif ($newStatus === 'ready_for_pickup') {
-            notifyOrderParty(
-                $db,
-                (int)$order['order_id'],
-                'tailor',
-                'القماش جاهز للاستلام والتوصيل',
-                "تم تجهيز وقص قماش الطلب ({$order['order_number']}) وهو جاهز الآن للاستلام من متجر ({$shop['shop_name']}).",
-                "modules/tailor/confirm-fabric.php?order_id={$order['order_id']}",
-                'order'
-            );
-            notifyOrderParty(
-                $db,
-                (int)$order['order_id'],
-                'customer',
-                'تجهيز قماش الفستان',
-                "قام متجر الأقمشة بقص وتجهيز قماش فستانكِ للطلب رقم ({$order['order_number']}) وهو بانتظار استلامه من قبل الخياط.",
-                "modules/customer/order-tracking.php?id={$order['order_id']}",
-                'order'
-            );
-        } elseif ($newStatus === 'confirmed') {
-            notifyOrderParty(
-                $db,
-                (int)$order['order_id'],
-                'tailor',
-                'تأكيد توفير القماش',
-                "أكد متجر الأقمشة ({$shop['shop_name']}) توفير قماش الطلب ({$order['order_number']}) وجارٍ قصه وتجهيزه.",
-                "modules/tailor/order-details.php?id={$order['order_id']}",
-                'order'
-            );
-            notifyOrderParty(
-                $db,
-                (int)$order['order_id'],
-                'customer',
-                'تأكيد قماش الفستان',
-                "تم تأكيد توفير قماش فستانكِ للطلب رقم ({$order['order_number']}) من قبل متجر الأقمشة وجارٍ التجهيز.",
-                "modules/customer/order-tracking.php?id={$order['order_id']}",
-                'order'
-            );
-        }
-
-        logAdminActivity($db, $userId, 'supply_status_update', "تحديث حالة توريد القماش رقم #{$ofId} إلى: {$newStatus}");
-        $_SESSION['flash_success'] = 'تم تحديث حالة تجهيز وتسليم القماش بنجاح وإشعار الخياط والعميلة فورياً!';
-        header("Location: order-details.php?id=" . $ofId);
-        exit;
     }
+    header("Location: order-details.php?id=" . $ofId);
+    exit;
 }
 
 $activeMenu = 'orders';
@@ -132,6 +62,22 @@ $breadcrumbs = [
     ['title' => 'طلبات التوريد', 'url' => 'orders.php'],
     ['title' => 'إذن صرف #' . $ofId, 'url' => '']
 ];
+
+// Fetch Fabric Supply Status History
+$fabricHistory = [];
+try {
+    $histStmt = $db->prepare("
+        SELECT h.*, u.full_name AS changed_by_name, u.role AS changed_by_role
+        FROM fabric_order_status_history h
+        LEFT JOIN users u ON h.changed_by = u.id
+        WHERE h.order_fabric_id = ?
+        ORDER BY h.created_at DESC, h.id DESC
+    ");
+    $histStmt->execute([$ofId]);
+    $fabricHistory = $histStmt->fetchAll(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    error_log("[AVORA Shop Order History] " . $e->getMessage());
+}
 
 $pageActions = '
     <button type="submit" form="orderStatusForm" class="btn-icon-only btn-success" title="حفظ وتحديث الحالة"><i class="fas fa-save"></i></button>
@@ -146,6 +92,76 @@ require_once __DIR__ . '/includes/layout-start.php';
     
     <!-- Main Column: Fabric & Order Specs -->
     <div class="two-col-main">
+
+        <!-- Interactive Fabric Supply Tracking Stepper (matches Customer Tracking Bar) -->
+        <div style="background: #FFFFFF; border: 1px solid <?= in_array($order['status'], ['rejected_by_tailor', 'cancelled'], true) ? '#FECACA' : '#E2E8F0' ?>; border-radius: 8px; padding: 1.25rem; margin-bottom: 1.25rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; border-bottom: 1px solid #F1F5F9; padding-bottom: 0.75rem;">
+                <div>
+                    <span style="font-size: 0.82rem; color: #64748B;">شريط متابعة وتحديث حالة التوريد:</span>
+                    <strong style="font-size: 1.05rem; color: #1E293B; margin-right: 0.35rem;">#SF-<?= str_pad((string)$ofId, 5, '0', STR_PAD_LEFT) ?></strong>
+                </div>
+                <?= renderUnifiedFabricStatus($order['status'], true) ?>
+            </div>
+
+            <?php if ($order['status'] === 'rejected_by_tailor'): ?>
+                <div style="background: #FEF2F2; border: 1px solid #FECACA; border-radius: 8px; padding: 1rem; color: #991B1B; font-size: 0.88rem;">
+                    <i class="fas fa-triangle-exclamation"></i> <strong>رفض الخياط هذا القماش:</strong> <?= htmlspecialchars($order['rejection_reason'] ?? 'غير مناسب للتصميم') ?>
+                </div>
+            <?php elseif ($order['status'] === 'cancelled' || $order['status'] === 'replaced'): ?>
+                <div style="background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 8px; padding: 1rem; color: #475569; font-size: 0.88rem;">
+                    <i class="fas fa-circle-info"></i> <strong>حالة الإذن:</strong> <?= htmlspecialchars(UNIFIED_FABRIC_STATUS_LABELS[$order['status']] ?? $order['status']) ?>
+                </div>
+            <?php else: ?>
+                <?php
+                $shopSteps = [
+                    'awaiting_shop_review' => ['label' => '1. طلب جديد', 'icon' => 'fa-inbox'],
+                    'awaiting_payment'     => ['label' => '2. بانتظار السداد', 'icon' => 'fa-file-invoice-dollar'],
+                    'paid'                 => ['label' => '3. تم السداد', 'icon' => 'fa-coins'],
+                    'preparing'            => ['label' => '4. القص والتجهيز', 'icon' => 'fa-scissors'],
+                    'ready'                => ['label' => '5. جاهز للإرسال', 'icon' => 'fa-box'],
+                    'sent_to_tailor'       => ['label' => '6. أُرسل للخياط', 'icon' => 'fa-truck-fast'],
+                    'received_by_tailor'   => ['label' => '7. استلمه الخياط', 'icon' => 'fa-check-double'],
+                ];
+                $stepOrderMap = array_flip(array_keys($shopSteps));
+                $curStepIdx = $stepOrderMap[$order['status']] ?? 0;
+                $isFinalTailorDone = ($order['status'] === 'received_by_tailor');
+                ?>
+                <form method="POST" action="order-details.php?id=<?= (int)$ofId ?>">
+                    <?= getCsrfField() ?>
+                    <input type="hidden" name="action" value="update_status">
+                    <ol class="order-stepper order-stepper-interactive">
+                        <?php foreach ($shopSteps as $sKey => $sMeta):
+                            $sIdx = $stepOrderMap[$sKey];
+                            $isCompleted = ($sIdx < $curStepIdx || ($sKey === 'received_by_tailor' && $isFinalTailorDone));
+                            $isCurrent = ($sIdx === $curStepIdx && !$isFinalTailorDone);
+                            $isLockedTailorStep = ($sKey === 'received_by_tailor');
+                            $cls = trim(($isCompleted ? 'completed' : ($isCurrent ? 'current' : '')) . ($isLockedTailorStep && !$isFinalTailorDone ? ' is-locked' : ''));
+                        ?>
+                            <li class="order-step <?= $cls ?>">
+                                <?php if ($isLockedTailorStep): ?>
+                                    <span class="step-circle" title="تتفعّل تلقائياً فور تأكيد الخياط استلام القماش بالمشغل">
+                                        <i class="fas <?= $isCompleted ? 'fa-check' : htmlspecialchars($sMeta['icon']) ?>"></i>
+                                    </span>
+                                <?php else: ?>
+                                    <button type="submit"
+                                            name="status"
+                                            value="<?= htmlspecialchars($sKey) ?>"
+                                            class="step-circle step-circle-btn"
+                                            title="اضغط لتحديث الحالة إلى: <?= htmlspecialchars(UNIFIED_FABRIC_STATUS_LABELS[$sKey] ?? $sMeta['label']) ?>">
+                                        <i class="fas <?= $isCompleted ? 'fa-check' : htmlspecialchars($sMeta['icon']) ?>"></i>
+                                    </button>
+                                <?php endif; ?>
+                                <div class="step-label"><?= htmlspecialchars($sMeta['label']) ?></div>
+                            </li>
+                        <?php endforeach; ?>
+                    </ol>
+                    <div class="stepper-interactive-hint">
+                        <i class="fas fa-hand-pointer" style="color: var(--color-primary);"></i>
+                        <span>اضغط على أيقونة أي مرحلة من (1 إلى 6) لتحديث حالة التوريد وإشعار الخياط والعميلة مباشرة</span>
+                    </div>
+                </form>
+            <?php endif; ?>
+        </div>
         
         <div class="detail-panel" style="margin-bottom: 1.25rem;">
             <div class="detail-panel-header">
@@ -154,17 +170,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                     <span>بيانات القماش المطلوب قصه وتوريده</span>
                 </h3>
                 <div>
-                    <?php if ($order['status'] === 'delivered'): ?>
-                        <span style="color: #059669; font-weight: 700;">تم التسليم للخياط</span>
-                    <?php elseif ($order['status'] === 'ready_for_pickup'): ?>
-                        <span style="color: #0284C7; font-weight: 700;">جاهز للتسليم</span>
-                    <?php elseif ($order['status'] === 'confirmed'): ?>
-                        <span style="color: #1E40AF; font-weight: 700;">مؤكد وجاري القص</span>
-                    <?php elseif ($order['status'] === 'requested'): ?>
-                        <span style="color: #D97706; font-weight: 700;">طلب جديد بانتظار التجهيز</span>
-                    <?php else: ?>
-                        <span style="color: #64748B;"><?= htmlspecialchars($order['status']) ?></span>
-                    <?php endif; ?>
+                    <?= renderUnifiedFabricStatus($order['status']) ?>
                 </div>
             </div>
 
@@ -210,6 +216,51 @@ require_once __DIR__ . '/includes/layout-start.php';
             </div>
         </div>
 
+        <!-- Prominent Fabric Status Audit Log -->
+        <div class="detail-panel" style="margin-bottom: 1.25rem; border: 1px solid #CBD5E1;">
+            <div class="detail-panel-header" style="background: #FAFAFA;">
+                <h3 class="detail-panel-title">
+                    <i class="fas fa-clock-rotate-left" style="color: var(--color-primary);"></i>
+                    <span>سجل تحديثات وحالات التوريد</span>
+                </h3>
+                <span style="font-size: 0.74rem; color: #64748B;"><?= count($fabricHistory) ?> حركات موثقة</span>
+            </div>
+            <div class="detail-panel-body" style="padding: 1rem 1.25rem;">
+                <?php if (empty($fabricHistory)): ?>
+                    <div style="text-align: center; color: #94A3B8; font-size: 0.84rem; padding: 1.25rem 0;">
+                        لا توجد تحديثات مسجلة لهذا الإذن حتى الآن.
+                    </div>
+                <?php else: ?>
+                    <div style="display: flex; flex-direction: column; gap: 0.85rem;">
+                        <?php foreach ($fabricHistory as $hist): ?>
+                            <div style="padding: 0.75rem 0.9rem; background: #F8FAFC; border: 1px solid #E2E8F0; border-right: 3px solid var(--color-primary); border-radius: 6px;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.35rem;">
+                                    <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
+                                        <?php if (!empty($hist['old_status'])): ?>
+                                            <?= renderUnifiedFabricStatus($hist['old_status'], true) ?>
+                                            <i class="fas fa-arrow-left" style="font-size: 0.7rem; color: #94A3B8;"></i>
+                                        <?php endif; ?>
+                                        <?= renderUnifiedFabricStatus($hist['new_status'], true) ?>
+                                    </div>
+                                    <span style="font-size: 0.73rem; color: #64748B; direction: ltr;">
+                                        <?= date('Y-m-d H:i', strtotime($hist['created_at'])) ?>
+                                    </span>
+                                </div>
+                                <?php if (!empty($hist['notes'])): ?>
+                                    <div style="font-size: 0.82rem; color: #334155; margin-bottom: 0.25rem;">
+                                        <?= nl2br(htmlspecialchars($hist['notes'])) ?>
+                                    </div>
+                                <?php endif; ?>
+                                <div style="font-size: 0.72rem; color: #64748B;">
+                                    بواسطة: <strong><?= htmlspecialchars($hist['changed_by_name'] ?? 'النظام') ?></strong>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+
     </div>
 
     <!-- Side Column: Delivery Actions & Counterparts -->
@@ -224,18 +275,29 @@ require_once __DIR__ . '/includes/layout-start.php';
                 </h4>
             </div>
             <div class="detail-panel-body" style="padding: 1rem;">
-                <form method="POST" action="" id="orderStatusForm">
+                <form method="POST" action="" id="orderStatusForm"> <?= getCsrfField() ?>
                     <input type="hidden" name="action" value="update_status">
                     
                     <div style="margin-bottom: 1rem;">
                         <label class="form-label" style="font-weight: 700; font-size: 0.82rem;">مرحلة التوريد:</label>
                         <select name="status" class="form-control">
-                            <option value="requested" <?= $order['status'] === 'requested' ? 'selected' : '' ?>>طلب جديد بانتظار القص</option>
-                            <option value="confirmed" <?= $order['status'] === 'confirmed' ? 'selected' : '' ?>>تم تأكيد الطلب وجاري القص</option>
-                            <option value="ready_for_pickup" <?= $order['status'] === 'ready_for_pickup' ? 'selected' : '' ?>>جاهز للاستلام والتسليم</option>
-                            <option value="delivered" <?= $order['status'] === 'delivered' ? 'selected' : '' ?>>تم التسليم للخياط بنجاح</option>
+                            <option value="awaiting_shop_review" <?= $order['status'] === 'awaiting_shop_review' ? 'selected' : '' ?>>طلب جديد بانتظار مراجعة المتجر</option>
+                            <option value="awaiting_payment" <?= $order['status'] === 'awaiting_payment' ? 'selected' : '' ?>>مؤكد التوفر وبانتظار السداد</option>
+                            <option value="paid" <?= $order['status'] === 'paid' ? 'selected' : '' ?>>تم سداد قيمة القماش</option>
+                            <option value="preparing" <?= $order['status'] === 'preparing' ? 'selected' : '' ?>>قيد القص والتجهيز بالمتجر</option>
+                            <option value="ready" <?= $order['status'] === 'ready' ? 'selected' : '' ?>>جاهز للإرسال للخياط</option>
+                            <option value="sent_to_tailor" <?= $order['status'] === 'sent_to_tailor' ? 'selected' : '' ?>>تم الإرسال إلى مشغل الخياط</option>
                             <option value="cancelled" <?= $order['status'] === 'cancelled' ? 'selected' : '' ?>>إلغاء الطلب</option>
                         </select>
+                        <?php if ($order['status'] === 'received_by_tailor'): ?>
+                            <small style="display:block; margin-top:0.35rem; color:#059669; font-weight:700;">
+                                <i class="fas fa-circle-check"></i> أكد الخياط استلام وفحص هذا القماش بنجاح.
+                            </small>
+                        <?php elseif ($order['status'] === 'rejected_by_tailor'): ?>
+                            <small style="display:block; margin-top:0.35rem; color:#DC2626; font-weight:700;">
+                                <i class="fas fa-triangle-exclamation"></i> رفض الخياط هذا القماش: <?= htmlspecialchars($order['rejection_reason'] ?? 'غير مناسب للتصميم') ?>
+                            </small>
+                        <?php endif; ?>
                     </div>
 
                     <div style="margin-bottom: 1rem;">
@@ -243,7 +305,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                         <textarea name="delivery_notes" rows="2" class="form-control" placeholder="رقم بوليصة الشحن أو اسم المستلم من المشغل..."></textarea>
                     </div>
 
-                    <button type="submit" class="btn btn-primary" style="width: 100%; padding: 0.6rem; font-weight: 700; background: #059669; border-color: #059669;">
+                    <button type="submit" class="btn btn-primary" style="width: 100%; padding: 0.6rem; font-weight: 700;">
                         <i class="fas fa-check"></i> حفظ الحالة وتوثيق التسليم
                     </button>
                 </form>

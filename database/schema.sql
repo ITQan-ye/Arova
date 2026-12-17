@@ -1,13 +1,18 @@
 -- ========================================================
 -- AROVA Platform Database Schema
--- Database Name: AROVA_db
+-- Database Name: arova_db
 -- Engine: InnoDB
 -- Charset: utf8mb4
 -- Collation: utf8mb4_unicode_ci
+--
+-- تحذير مهم (WARNING):
+-- يحتوي هذا الملف على أوامر DROP TABLE IF EXISTS لإعادة بناء الجداول من الصفر.
+-- لا تقم بتشغيله على قاعدة بيانات تحتوي على بيانات فعلية مهمة!
+-- للاستيراد الفوري للنظام مع البيانات المبدئية استخدم: database/arova_db.sql
 -- ========================================================
 
-CREATE DATABASE IF NOT EXISTS `AROVA_db` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE `AROVA_db`;
+CREATE DATABASE IF NOT EXISTS `arova_db` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE `arova_db`;
 
 SET FOREIGN_KEY_CHECKS = 0;
 
@@ -17,6 +22,9 @@ DROP TABLE IF EXISTS `notifications`;
 DROP TABLE IF EXISTS `activity_logs`;
 DROP TABLE IF EXISTS `login_attempts`;
 DROP TABLE IF EXISTS `system_settings`;
+DROP TABLE IF EXISTS `customer_settings`;
+DROP TABLE IF EXISTS `tailor_settings`;
+DROP TABLE IF EXISTS `fabric_shop_settings`;
 DROP TABLE IF EXISTS `complaint_updates`;
 DROP TABLE IF EXISTS `complaints`;
 DROP TABLE IF EXISTS `feedback`;
@@ -165,6 +173,7 @@ CREATE TABLE `tailors` (
     `specialization` VARCHAR(150) NOT NULL DEFAULT 'فساتين وعبايات',
     `years_of_experience` INT UNSIGNED DEFAULT 0,
     `bio` TEXT NULL,
+    `shop_image` VARCHAR(255) NULL,
     `rating_avg` DECIMAL(3,2) DEFAULT 0.00,
     `rating_count` INT UNSIGNED DEFAULT 0,
     `is_verified` TINYINT(1) DEFAULT 1,
@@ -178,6 +187,7 @@ CREATE TABLE `fabric_shops` (
     `shop_name` VARCHAR(150) NOT NULL,
     `city` VARCHAR(100) NOT NULL,
     `address` TEXT NOT NULL,
+    `shop_image` VARCHAR(255) NULL,
     `contact_person` VARCHAR(100) NULL,
     `rating_avg` DECIMAL(3,2) DEFAULT 0.00,
     `rating_count` INT UNSIGNED DEFAULT 0,
@@ -480,25 +490,25 @@ CREATE TABLE `fabric_images` (
 
 CREATE TABLE `order_fabrics` (
     `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    `order_id` INT UNSIGNED NOT NULL UNIQUE,
+    `order_id` INT UNSIGNED NOT NULL,
     `fabric_id` INT UNSIGNED NULL,
     `shop_id` INT UNSIGNED NULL,
     `meters_ordered` DECIMAL(5,2) NOT NULL,
     `unit_price` DECIMAL(10,2) NOT NULL,
     `total_price` DECIMAL(10,2) NOT NULL,
-    `status` ENUM(
-        'not_selected',
-        'awaiting_shop_review',
-        'awaiting_payment',
-        'paid',
-        'preparing',
-        'ready',
-        'sent_to_tailor',
-        'received_by_tailor',
-        'cancelled'
-    ) NOT NULL DEFAULT 'awaiting_shop_review',
+    `status` VARCHAR(50) NOT NULL DEFAULT 'awaiting_shop_review',
+    `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+    `previous_order_fabric_id` INT UNSIGNED NULL,
+    `rejection_reason` TEXT NULL,
+    `rejected_by` INT UNSIGNED NULL,
+    `rejected_at` DATETIME NULL,
+    `shop_settlement_status` ENUM('unpaid', 'paid', 'not_required') NOT NULL DEFAULT 'unpaid',
+    `shop_settled_at` DATETIME NULL,
+    `shop_settlement_note` VARCHAR(255) NULL,
+    `shop_payment_id` INT UNSIGNED NULL,
     `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
     `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX `idx_of_order_id` (`order_id`),
     FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`) ON DELETE CASCADE,
     FOREIGN KEY (`fabric_id`) REFERENCES `fabrics` (`id`) ON DELETE SET NULL,
     FOREIGN KEY (`shop_id`) REFERENCES `fabric_shops` (`id`) ON DELETE SET NULL
@@ -664,6 +674,38 @@ CREATE TABLE `system_settings` (
     `setting_group` VARCHAR(50) DEFAULT 'general',
     `description` VARCHAR(255) NULL,
     `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `customer_settings` (
+    `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    `customer_id` INT UNSIGNED NOT NULL,
+    `setting_key` VARCHAR(50) NOT NULL,
+    `setting_value` TEXT NULL,
+    `updated_at` DATETIME DEFAULT NULL,
+    UNIQUE KEY `uq_customer_key` (`customer_id`, `setting_key`),
+    INDEX `idx_customer_id` (`customer_id`),
+    FOREIGN KEY (`customer_id`) REFERENCES `customers` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `tailor_settings` (
+    `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    `tailor_id` INT UNSIGNED NOT NULL,
+    `setting_key` VARCHAR(50) NOT NULL,
+    `setting_value` TEXT NULL,
+    `updated_at` DATETIME DEFAULT NULL,
+    UNIQUE KEY `uq_tailor_key` (`tailor_id`, `setting_key`),
+    INDEX `idx_tailor_id` (`tailor_id`),
+    FOREIGN KEY (`tailor_id`) REFERENCES `tailors` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `fabric_shop_settings` (
+    `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    `shop_id` INT UNSIGNED NOT NULL,
+    `setting_key` VARCHAR(50) NOT NULL,
+    `setting_value` TEXT NULL,
+    `updated_at` DATETIME DEFAULT NULL,
+    UNIQUE KEY `uk_shop_setting` (`shop_id`, `setting_key`),
+    FOREIGN KEY (`shop_id`) REFERENCES `fabric_shops` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO `system_settings` (`setting_key`, `setting_value`, `setting_group`, `description`) VALUES

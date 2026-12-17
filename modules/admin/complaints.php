@@ -188,7 +188,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                                         <i class="fas fa-gavel"></i>
                                     </a>
                                     <!-- Delete Complaint Button -->
-                                    <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف ملف هذه الشكوى نهائياً؟');">
+                                    <form method="POST" action="" style="display: inline;" onsubmit="return confirm('تأكيد حذف ملف هذه الشكوى نهائياً؟');"> <?= getCsrfField() ?>
                                         <input type="hidden" name="action" value="delete_complaint">
                                         <input type="hidden" name="complaint_id" value="<?= $c['id'] ?>">
                                         <button type="submit" class="btn-icon-only" style="width: 28px; height: 28px; font-size: 0.75rem; color: #DC2626;" title="حذف الشكوى">

@@ -103,7 +103,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                 </div>
             </div>
             <div class="detail-panel-body" style="padding: 1.25rem;">
-                <form method="POST" action="" id="genSlotsForm">
+                <form method="POST" action="" id="genSlotsForm"> <?= getCsrfField() ?>
                     <input type="hidden" name="action" value="generate_slots">
 
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
@@ -209,7 +209,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                                             </td>
                                             <td style="text-align: center;">
                                                 <?php if (!$s['is_booked']): ?>
-                                                    <form method="POST" action="" onsubmit="return confirm('هل تريدين حذف هذه الفترة المتاحة؟');">
+                                                    <form method="POST" action="" onsubmit="return confirm('هل تريدين حذف هذه الفترة المتاحة؟');"> <?= getCsrfField() ?>
                                                         <input type="hidden" name="action" value="delete_slot">
                                                         <input type="hidden" name="slot_id" value="<?= $s['id'] ?>">
                                                         <button type="submit" class="btn-icon-only btn-sm btn-danger" title="حذف الفترة المتاحة">

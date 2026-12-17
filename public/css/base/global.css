@@ -366,6 +366,64 @@ textarea {
     transition: all 0.15s ease;
 }
 
+/* ==========================================================================
+   14. Inline Form Validation & Prominent Audit Log Timeline
+   ========================================================================== */
+.form-control.is-invalid,
+input.is-invalid,
+select.is-invalid,
+textarea.is-invalid {
+    border-color: #DC2626 !important;
+    background-color: #FEF2F2 !important;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12) !important;
+}
+
+.searchable-select-wrapper.has-error .searchable-select-trigger {
+    border-color: #DC2626 !important;
+    background-color: #FEF2F2 !important;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12) !important;
+}
+
+.field-error-text {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: #DC2626;
+    font-size: 0.78rem;
+    font-weight: 700;
+    margin-top: 0.35rem;
+    line-height: 1.4;
+}
+
+.audit-log-panel {
+    border: 1.5px solid #CBD5E1 !important;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05) !important;
+}
+
+.audit-log-panel .detail-panel-header {
+    background: linear-gradient(135deg, #FAF7F1 0%, #F8FAFC 100%);
+    padding: 1rem 1.35rem;
+}
+
+.audit-log-panel .detail-panel-title {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #0F172A;
+}
+
+.audit-status-transition {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: #F1F5F9;
+    padding: 0.25rem 0.65rem;
+    border-radius: 6px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    margin: 0.35rem 0;
+    flex-wrap: wrap;
+}
+
 .user-dropdown-toggle:hover {
     background: #F8FAFC;
     border-color: #CBD5E1;
@@ -844,7 +902,6 @@ textarea {
     margin-right: 1.2rem !important;
     /* Indented left */
     padding-right: 0.65rem !important;
-    border-right: 2px solid rgba(255, 255, 255, 0.12) !important;
     /* Subtle tree line */
     margin-top: 0.25rem !important;
     margin-bottom: 0.45rem !important;
@@ -1847,6 +1904,64 @@ input[type="file"].form-control::file-selector-button {
     cursor: pointer;
     font-family: inherit;
     transition: all 0.15s ease;
+}
+
+/* ==========================================================================
+   14. Inline Form Validation & Prominent Audit Log Timeline
+   ========================================================================== */
+.form-control.is-invalid,
+input.is-invalid,
+select.is-invalid,
+textarea.is-invalid {
+    border-color: #DC2626 !important;
+    background-color: #FEF2F2 !important;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12) !important;
+}
+
+.searchable-select-wrapper.has-error .searchable-select-trigger {
+    border-color: #DC2626 !important;
+    background-color: #FEF2F2 !important;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12) !important;
+}
+
+.field-error-text {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: #DC2626;
+    font-size: 0.78rem;
+    font-weight: 700;
+    margin-top: 0.35rem;
+    line-height: 1.4;
+}
+
+.audit-log-panel {
+    border: 1.5px solid #CBD5E1 !important;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05) !important;
+}
+
+.audit-log-panel .detail-panel-header {
+    background: linear-gradient(135deg, #FAF7F1 0%, #F8FAFC 100%);
+    padding: 1rem 1.35rem;
+}
+
+.audit-log-panel .detail-panel-title {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #0F172A;
+}
+
+.audit-status-transition {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: #F1F5F9;
+    padding: 0.25rem 0.65rem;
+    border-radius: 6px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    margin: 0.35rem 0;
+    flex-wrap: wrap;
 }
 
 input[type="file"].form-control::file-selector-button:hover {

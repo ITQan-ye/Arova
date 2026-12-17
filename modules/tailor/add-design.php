@@ -49,32 +49,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $errors[] = 'يرجى تحديد السعر الأساسي التقديري للتصميم.';
     }
 
-    // Handle Primary Image Upload
+    // Handle Primary Image Upload (MIME + getimagesize verified)
     $primaryImageName = null;
-    if (isset($_FILES['primary_image']) && $_FILES['primary_image']['error'] === UPLOAD_ERR_OK) {
-        $file = $_FILES['primary_image'];
-        $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-        $allowed = ['jpg', 'jpeg', 'png', 'webp'];
-
-        if (!in_array($ext, $allowed)) {
-            $errors[] = 'صيغة الصورة الرئيسية غير مدعومة. يرجى رفع ملف JPG أو PNG أو WEBP.';
+    if (isset($_FILES['primary_image']) && $_FILES['primary_image']['error'] !== UPLOAD_ERR_NO_FILE) {
+        $upRes = uploadValidatedImage($_FILES['primary_image'], 'designs', 'design', 5, true);
+        if ($upRes['success']) {
+            $primaryImageName = $upRes['filename'];
         } else {
-            $uploadDir = ROOT_PATH . '/uploads/designs/';
-            if (!is_dir($uploadDir)) {
-                mkdir($uploadDir, 0755, true);
-            }
-            $pubDir = ROOT_PATH . '/public/uploads/designs/';
-            if (!is_dir($pubDir)) {
-                mkdir($pubDir, 0755, true);
-            }
-
-            $primaryImageName = 'design_' . time() . '_' . uniqid() . '.' . $ext;
-            if (!move_uploaded_file($file['tmp_name'], $uploadDir . $primaryImageName)) {
-                $errors[] = 'حدث خطأ أثناء حفظ الصورة الرئيسية.';
-                $primaryImageName = null;
-            } else {
-                @copy($uploadDir . $primaryImageName, $pubDir . $primaryImageName);
-            }
+            $errors[] = $upRes['error'];
         }
     } else {
         $errors[] = 'يرجى رفع الصورة الرئيسية للتصميم.';
@@ -88,29 +70,24 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $ins->execute([$tailorId, $category, $title, $description, $basePrice, $estimatedDays, $primaryImageName, $isActive]);
         $newDesignId = (int)$db->lastInsertId();
 
-        // Handle Multiple Gallery Images
+        // Handle Multiple Gallery Images (MIME + getimagesize verified)
         if (!empty($_FILES['gallery_images']['name'][0])) {
             $gFiles = $_FILES['gallery_images'];
-            $uploadDir = ROOT_PATH . '/uploads/designs/';
-            if (!is_dir($uploadDir)) {
-                mkdir($uploadDir, 0755, true);
-            }
-            $pubDir = ROOT_PATH . '/public/uploads/designs/';
-            if (!is_dir($pubDir)) {
-                mkdir($pubDir, 0755, true);
-            }
-
             for ($i = 0; $i < count($gFiles['name']); $i++) {
-                if ($gFiles['error'][$i] === UPLOAD_ERR_OK) {
-                    $gExt = strtolower(pathinfo($gFiles['name'][$i], PATHINFO_EXTENSION));
-                    if (in_array($gExt, ['jpg', 'jpeg', 'png', 'webp'])) {
-                        $gName = 'design_gal_' . time() . '_' . uniqid() . '_' . $i . '.' . $gExt;
-                        if (move_uploaded_file($gFiles['tmp_name'][$i], $uploadDir . $gName)) {
-                            @copy($uploadDir . $gName, $pubDir . $gName);
-                            $insGal = $db->prepare("INSERT INTO design_images (design_id, image_path, caption) VALUES (?, ?, ?)");
-                            $insGal->execute([$newDesignId, $gName, 'تفاصيل وزوايا إضافية']);
-                        }
-                    }
+                if (($gFiles['error'][$i] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+                    continue;
+                }
+                $singleFile = [
+                    'name'     => $gFiles['name'][$i],
+                    'type'     => $gFiles['type'][$i],
+                    'tmp_name' => $gFiles['tmp_name'][$i],
+                    'error'    => $gFiles['error'][$i],
+                    'size'     => $gFiles['size'][$i],
+                ];
+                $gRes = uploadValidatedImage($singleFile, 'designs', 'design_gal_' . $i, 5, true);
+                if ($gRes['success']) {
+                    $insGal = $db->prepare("INSERT INTO design_images (design_id, image_path, caption) VALUES (?, ?, ?)");
+                    $insGal->execute([$newDesignId, $gRes['filename'], 'تفاصيل وزوايا إضافية']);
                 }
             }
         }
@@ -161,7 +138,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                 </div>
             </div>
             <div class="detail-panel-body" style="padding: 1.5rem;">
-                <form method="POST" action="" enctype="multipart/form-data" id="addDesignForm">
+                <form method="POST" action="" enctype="multipart/form-data" id="addDesignForm"> <?= getCsrfField() ?>
                     
                     <div class="form-grid-2">
                         <div class="form-group">

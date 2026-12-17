@@ -7,29 +7,7 @@
 defined('AROVA_ACCESS') or define('AROVA_ACCESS', true);
 require_once __DIR__ . '/includes/bootstrap.php';
 
-// Handle Delete Order Cascade
-if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
-    $action = trim($_POST['action'] ?? '');
-    $orderId = (int)($_POST['order_id'] ?? 0);
-
-    if ($action === 'delete_order' && $orderId > 0) {
-        $chk = $db->prepare("SELECT order_number FROM orders WHERE id = ? AND tailor_id = ?");
-        $chk->execute([$orderId, $tailorId]);
-        $ordNum = $chk->fetchColumn();
-
-        if ($ordNum) {
-            try {
-                deleteOrderCascade($db, $orderId);
-                logAdminActivity($db, $userId, 'delete_order', "حذف الطلب رقم {$ordNum} (معرف: {$orderId}) من لوحة الخياط");
-                $_SESSION['flash_success'] = "تم حذف الطلب ({$ordNum}) وكافة سجلاته بنجاح.";
-            } catch (Exception $e) {
-                $_SESSION['flash_error'] = "حدث خطأ أثناء حذف الطلب: " . $e->getMessage();
-            }
-        }
-    }
-    header("Location: dashboard.php");
-    exit;
-}
+// Order deletion is disallowed from the Tailor dashboard (only accept/reject via order-review.php).
 
 $activeMenu = 'dashboard';
 $pageTitle = 'لوحة إدارة خياط الخياطة';
@@ -55,8 +33,8 @@ $appStmt = $db->prepare("SELECT COUNT(*) FROM appointments WHERE tailor_id = ? A
 $appStmt->execute([$tailorId]);
 $appointmentsCount = (int)$appStmt->fetchColumn();
 
-// Fetch Completed Orders Count & Revenue
-$revStmt = $db->prepare("SELECT COALESCE(SUM(amount), 0) FROM payments p JOIN orders o ON p.order_id = o.id WHERE o.tailor_id = ? AND p.status = 'paid'");
+// Fetch Completed Orders Count & Revenue from Customer Tailoring Payments
+$revStmt = $db->prepare("SELECT COALESCE(SUM(amount), 0) FROM payments p JOIN orders o ON p.order_id = o.id WHERE o.tailor_id = ? AND p.payment_for = 'tailoring' AND p.status = 'paid'");
 $revStmt->execute([$tailorId]);
 $totalRevenue = (float)$revStmt->fetchColumn();
 
@@ -332,21 +310,16 @@ require_once __DIR__ . '/includes/layout-start.php';
                                     <td style="text-align: center;">
                                         <div style="display: flex; gap: 0.35rem; justify-content: center; align-items: center;" onclick="event.stopPropagation();">
                                             <?php if ($ro['status'] === 'pending_tailor_review'): ?>
-                                                <a href="order-review.php?id=<?= $ro['id'] ?>" class="btn-icon-only btn-sm btn-warning" title="مراجعة واعتماد الطلب">
+                                                <a href="order-review.php?id=<?= $ro['id'] ?>&decision=accept" class="btn-icon-only btn-sm btn-success" style="background:#059669 !important;border-color:#059669 !important;color:#fff !important;" title="قبول الطلب">
                                                     <i class="fas fa-check"></i>
                                                 </a>
-                                            <?php else: ?>
-                                                <a href="order-details.php?id=<?= $ro['id'] ?>" class="btn-icon-only btn-sm" title="تفاصيل الطلب">
-                                                    <i class="fas fa-eye"></i>
+                                                <a href="order-review.php?id=<?= $ro['id'] ?>&decision=reject" class="btn-icon-only btn-sm btn-danger" title="رفض / اعتذار عن الطلب">
+                                                    <i class="fas fa-xmark"></i>
                                                 </a>
                                             <?php endif; ?>
-                                            <form method="POST" action="" style="display:inline;" onsubmit="return confirm('تأكيد حذف الطلب رقم <?= htmlspecialchars($ro['order_number']) ?> وكافة سجلاته نهائياً؟');">
-                                                <input type="hidden" name="action" value="delete_order">
-                                                <input type="hidden" name="order_id" value="<?= $ro['id'] ?>">
-                                                <button type="submit" class="btn-icon-only btn-sm btn-danger" title="حذف نهائي للطلب">
-                                                    <i class="fas fa-trash-alt"></i>
-                                                </button>
-                                            </form>
+                                            <a href="order-details.php?id=<?= $ro['id'] ?>" class="btn-icon-only btn-sm" title="تفاصيل الطلب">
+                                                <i class="fas fa-eye"></i>
+                                            </a>
                                         </div>
                                     </td>
                                 </tr>

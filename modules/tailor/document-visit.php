@@ -29,6 +29,8 @@ if (!$orderId && !empty($availableOrders)) {
 $selectedOrder = null;
 $existingMeasurements = null;
 $existingOrderDetails = null;
+$activeOrderFabric = null;
+$fabricShopCost = 0.0;
 $savedMeasurementsList = [];
 $customFieldsLoaded = [];
 
@@ -69,11 +71,22 @@ if ($orderId > 0) {
         $odStmt = $db->prepare("SELECT * FROM order_details WHERE order_id = ?");
         $odStmt->execute([$orderId]);
         $existingOrderDetails = $odStmt->fetch(PDO::FETCH_ASSOC);
+
+        // Fetch active fabric from shop (if any) to compute total cost on customer
+        $activeOrderFabric = getActiveOrderFabric($db, $orderId);
+        if (
+            $selectedOrder['fabric_source'] === 'shop_purchase'
+            && $activeOrderFabric
+            && !in_array($activeOrderFabric['status'], ['rejected_by_tailor', 'cancelled', 'replaced'], true)
+        ) {
+            $fabricShopCost = (float)($activeOrderFabric['total_price'] ?? 0);
+        }
     }
 }
 
 // Handle Form Submission
 $errors = [];
+$fieldErrors = [];
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $selectedOrder) {
     $chest = (float)($_POST['chest'] ?? 0);
     $waist = (float)($_POST['waist'] ?? 0);
@@ -105,6 +118,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $selectedOrder) {
     $customFieldsJson = !empty($customFields) ? json_encode($customFields, JSON_UNESCAPED_UNICODE) : null;
 
     $finalPrice = (float)($_POST['final_price'] ?? 0);
+    $customerTotalPosted = isset($_POST['customer_total_cost']) && $_POST['customer_total_cost'] !== '' ? (float)$_POST['customer_total_cost'] : null;
+    if ($customerTotalPosted !== null && $customerTotalPosted > 0 && $finalPrice <= 0 && $customerTotalPosted > $fabricShopCost) {
+        $finalPrice = $customerTotalPosted - $fabricShopCost;
+    }
     $fabricMeters = (float)($_POST['fabric_meters'] ?? 0);
     $deliveryDate = trim($_POST['delivery_date'] ?? '');
     $tailoringSpecs = trim($_POST['tailoring_specs'] ?? '');
@@ -112,13 +129,19 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $selectedOrder) {
     $saveAsProfile = isset($_POST['save_as_profile']);
 
     if ($finalPrice <= 0) {
-        $errors[] = 'يرجى تحديد السعر النهائي الإجمالي للخياطة.';
+        $msg = 'يرجى تحديد أجرة الخياطة الصافية بشكل صحيح (أكبر من 0).';
+        $errors[] = $msg;
+        $fieldErrors['final_price'] = $msg;
     }
     if (empty($deliveryDate)) {
-        $errors[] = 'يرجى تحديد تاريخ التسليم النهائي المتفق عليه.';
+        $msg = 'يرجى تحديد تاريخ التسليم النهائي المتفق عليه.';
+        $errors[] = $msg;
+        $fieldErrors['delivery_date'] = $msg;
     }
     if ($fabricMeters <= 0) {
-        $errors[] = 'يرجى تحديد كمية الأمتار المطلوبة لخياطة الموديل بدقة.';
+        $msg = 'يرجى تحديد كمية الأمتار المطلوبة لخياطة الموديل بدقة.';
+        $errors[] = $msg;
+        $fieldErrors['fabric_meters'] = $msg;
     }
 
     if (empty($errors)) {
@@ -193,14 +216,21 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $selectedOrder) {
         $updApp = $db->prepare("UPDATE appointments SET status = 'completed' WHERE order_id = ? AND tailor_id = ? AND status IN ('pending', 'confirmed')");
         $updApp->execute([$orderId, $tailorId]);
 
+        $totalCustomerDue = $finalPrice + $fabricShopCost;
+        $curr = appCurrency();
+
         // 6. Log audit history
+        $priceDesc = $fabricShopCost > 0
+            ? "أجرة التفصيل: " . number_format($finalPrice, 2) . " {$curr} + قيمة القماش للمتجر: " . number_format($fabricShopCost, 2) . " {$curr} = إجمالي على العميلة: " . number_format($totalCustomerDue, 2) . " {$curr}"
+            : "إجمالي التكلفة على العميلة: " . number_format($totalCustomerDue, 2) . " {$curr}";
+
         logOrderStatusChange(
             $db,
             $orderId,
             'awaiting_customer_approval',
             'none',
-            'توثيق الزيارة والمقاسات التفصيلية وتحديد السعر النهائي',
-            "تم توثيق مقاسات الزيارة وسعر تفصيل نهائي: " . number_format($finalPrice, 2) . " ر.ي، والأمتار المطلوبة: {$fabricMeters} متر، وموعد التسليم: {$deliveryDate}. بانتظار اعتماد العميلة.",
+            'توثيق الزيارة والمقاسات التفصيلية وتحديد التكلفة النهائية',
+            "تم توثيق مقاسات الزيارة ({$priceDesc})، والأمتار المطلوبة: {$fabricMeters} متر، وموعد التسليم: {$deliveryDate}. بانتظار اعتماد العميلة.",
             $userId
         );
 
@@ -210,7 +240,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $selectedOrder) {
             $orderId,
             'customer',
             'تم توثيق مقاساتكِ وتحديد التكلفة النهائية',
-            "قام الخياط بتوثيق مقاساتكِ الدقيقة وسعر التفصيل النهائي (" . number_format($finalPrice, 2) . " ر.ي) وموعد التسليم المتوقع ({$deliveryDate}) للطلب رقم ({$selectedOrder['order_number']}). يُرجى الدخول لمراجعتها واعتماد الطلب للبدء.",
+            "قام الخياط بتوثيق مقاساتكِ الدقيقة وتحديد إجمالي التكلفة (" . number_format($totalCustomerDue, 2) . " {$curr}) وموعد التسليم المتوقع ({$deliveryDate}) للطلب رقم ({$selectedOrder['order_number']}). يُرجى الدخول لمراجعتها واعتماد الطلب للبدء.",
             "modules/customer/order-approval.php?id={$orderId}",
             'order'
         );
@@ -421,7 +451,7 @@ require_once __DIR__ . '/includes/layout-start.php';
 
             <?php if ($selectedOrder): ?>
                 
-                <form method="POST" action="" id="documentVisitForm">
+                <form method="POST" action="" id="documentVisitForm"> <?= getCsrfField() ?>
                     
                     <!-- Section 1: Standard Body Measurements with Visual Anatomical Diagrams -->
                     <div class="detail-panel" style="margin-bottom: 1.25rem;">
@@ -650,19 +680,51 @@ require_once __DIR__ . '/includes/layout-start.php';
                             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
                                 <div>
                                     <label class="form-label" style="font-weight: 700; font-size: 0.85rem; color: #1E293B;">
-                                        السعر النهائي الإجمالي للخياطة (ر.ي) <span style="color: #DC2626;">*</span>
+                                        أجرة الخياطة والتفصيل (<?= htmlspecialchars(appCurrency()) ?>) <span style="color: #DC2626;">*</span>
                                     </label>
-                                    <input type="number" step="0.01" min="100" name="final_price" class="form-control" 
-                                           value="<?= htmlspecialchars((string)($selectedOrder['tailoring_price'] ?? '')) ?>" required>
-                                    <div style="font-size: 0.74rem; color: #64748B; margin-top: 0.25rem;">السعر الملزم المتفق عليه بعد معاينة الموديل.</div>
+                                    <input type="number" step="0.01" min="1" name="final_price" id="tailoringFeeInput" class="form-control <?= isset($fieldErrors['final_price']) ? 'is-invalid' : '' ?>" 
+                                           value="<?= htmlspecialchars((string)($_POST['final_price'] ?? ($selectedOrder['tailoring_price'] ?? ''))) ?>" required>
+                                    <?php if (isset($fieldErrors['final_price'])): ?>
+                                        <div class="field-error-text"><i class="fas fa-circle-exclamation"></i> <?= htmlspecialchars($fieldErrors['final_price']) ?></div>
+                                    <?php endif; ?>
+                                    <div style="font-size: 0.74rem; color: #64748B; margin-top: 0.25rem;">أتعاب الخياطة والتفصيل المستحقة لمشغلك.</div>
+                                </div>
+
+                                <?php if ($fabricShopCost > 0): ?>
+                                    <div>
+                                        <label class="form-label" style="font-weight: 700; font-size: 0.85rem; color: #1E293B;">
+                                            تكلفة القماش من المتجر (<?= htmlspecialchars(appCurrency()) ?>)
+                                        </label>
+                                        <input type="text" class="form-control" value="<?= htmlspecialchars(number_format($fabricShopCost, 2)) ?>" readonly style="background: #F1F5F9; font-weight: 700; color: #059669;">
+                                        <div style="font-size: 0.74rem; color: #64748B; margin-top: 0.25rem;">
+                                            متجر: <?= htmlspecialchars($activeOrderFabric['shop_name'] ?? 'متجر أقمشة') ?> (تُضاف تلقائياً لإجمالي العميلة وتُسدد للمتجر).
+                                        </div>
+                                    </div>
+                                <?php endif; ?>
+
+                                <div>
+                                    <label class="form-label" style="font-weight: 700; font-size: 0.85rem; color: #1E293B;">
+                                        إجمالي التكلفة على العميلة (<?= htmlspecialchars(appCurrency()) ?>)
+                                    </label>
+                                    <?php
+                                    $initTailoring = (float)($_POST['final_price'] ?? ($selectedOrder['tailoring_price'] ?? 0));
+                                    $initCustTotal = $initTailoring > 0 ? ($initTailoring + $fabricShopCost) : ($fabricShopCost > 0 ? $fabricShopCost : '');
+                                    ?>
+                                    <input type="number" step="0.01" min="<?= $fabricShopCost > 0 ? htmlspecialchars((string)($fabricShopCost + 1)) : '1' ?>" name="customer_total_cost" id="customerTotalInput" class="form-control"
+                                           value="<?= htmlspecialchars((string)($_POST['customer_total_cost'] ?? $initCustTotal)) ?>"
+                                           style="background: #FFFBEB; border-color: #F59E0B; font-weight: 800; color: #92400E;">
+                                    <div style="font-size: 0.74rem; color: #64748B; margin-top: 0.25rem;">المبلغ الإجمالي المطلوب من العميلة (الخياطة + القماش).</div>
                                 </div>
 
                                 <div>
                                     <label class="form-label" style="font-weight: 700; font-size: 0.85rem; color: #1E293B;">
                                         كمية الأمتار المطلوبة للتصميم <span style="color: #DC2626;">*</span>
                                     </label>
-                                    <input type="number" step="0.1" min="0.5" max="30" name="fabric_meters" class="form-control" 
-                                           value="<?= htmlspecialchars((string)($existingOrderDetails['meters_required'] ?? 3.5)) ?>" required>
+                                    <input type="number" step="0.1" min="0.5" max="30" name="fabric_meters" class="form-control <?= isset($fieldErrors['fabric_meters']) ? 'is-invalid' : '' ?>" 
+                                           value="<?= htmlspecialchars((string)($_POST['fabric_meters'] ?? ($existingOrderDetails['meters_required'] ?? 3.5))) ?>" required>
+                                    <?php if (isset($fieldErrors['fabric_meters'])): ?>
+                                        <div class="field-error-text"><i class="fas fa-circle-exclamation"></i> <?= htmlspecialchars($fieldErrors['fabric_meters']) ?></div>
+                                    <?php endif; ?>
                                     <div style="font-size: 0.74rem; color: #64748B; margin-top: 0.25rem;">لتوجيه العميلة لشراء أو إحضار القماش.</div>
                                 </div>
 
@@ -670,12 +732,33 @@ require_once __DIR__ . '/includes/layout-start.php';
                                     <label class="form-label" style="font-weight: 700; font-size: 0.85rem; color: #1E293B;">
                                         تاريخ التسليم النهائي المؤكد <span style="color: #DC2626;">*</span>
                                     </label>
-                                    <input type="date" name="delivery_date" class="form-control" 
+                                    <input type="date" name="delivery_date" class="form-control <?= isset($fieldErrors['delivery_date']) ? 'is-invalid' : '' ?>" 
                                            min="<?= date('Y-m-d') ?>"
-                                           value="<?= htmlspecialchars($selectedOrder['delivery_date'] ?: date('Y-m-d', strtotime('+10 days'))) ?>" required>
+                                           value="<?= htmlspecialchars($_POST['delivery_date'] ?? ($selectedOrder['delivery_date'] ?: date('Y-m-d', strtotime('+10 days')))) ?>" required>
+                                    <?php if (isset($fieldErrors['delivery_date'])): ?>
+                                        <div class="field-error-text"><i class="fas fa-circle-exclamation"></i> <?= htmlspecialchars($fieldErrors['delivery_date']) ?></div>
+                                    <?php endif; ?>
                                     <div style="font-size: 0.74rem; color: #64748B; margin-top: 0.25rem;">الموعد الموثق بالاتفاق.</div>
                                 </div>
                             </div>
+                            <script>
+                            document.addEventListener('DOMContentLoaded', function() {
+                                const feeEl = document.getElementById('tailoringFeeInput');
+                                const totalEl = document.getElementById('customerTotalInput');
+                                const fabCost = <?= json_encode((float)$fabricShopCost) ?>;
+                                if (feeEl && totalEl) {
+                                    feeEl.addEventListener('input', function() {
+                                        const fee = parseFloat(this.value) || 0;
+                                        totalEl.value = fee > 0 ? (fee + fabCost).toFixed(2) : '';
+                                    });
+                                    totalEl.addEventListener('input', function() {
+                                        const tot = parseFloat(this.value) || 0;
+                                        const net = tot - fabCost;
+                                        feeEl.value = net > 0 ? net.toFixed(2) : '';
+                                    });
+                                }
+                            });
+                            </script>
 
                             <div style="margin-bottom: 1rem;">
                                 <label class="form-label" style="font-weight: 700; font-size: 0.85rem; color: #1E293B;">

@@ -81,7 +81,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                 </div>
             </div>
             <div class="detail-panel-body" style="padding: 1.25rem;">
-                <form method="POST" action="" id="changePasswordForm">
+                <form method="POST" action="" id="changePasswordForm"> <?= getCsrfField() ?>
                     
                     <div style="margin-bottom: 1rem; max-width: 420px;">
                         <label class="form-label" style="font-weight: 700; font-size: 0.85rem; color: #1E293B;">كلمة المرور الحالية: <span style="color: #DC2626;">*</span></label>
@@ -99,10 +99,10 @@ require_once __DIR__ . '/includes/layout-start.php';
                     </div>
 
                     <div style="display: flex; gap: 0.75rem; padding-top: 1rem; border-top: 1px solid var(--color-border); max-width: 420px;">
-                        <button type="button" class="btn btn-secondary btn-discard" data-discard="true">
+                        <button type="button" class="btn btn-outline-secondary btn-discard" data-discard="true">
                             <i class="fas fa-arrow-rotate-left"></i> إلغاء
                         </button>
-                        <button type="submit" class="btn btn-success" style="background-color: #059669; border-color: #059669; color: #FFF; font-weight: 700;">
+                        <button type="submit" class="btn btn-primary" style="font-weight: 700;">
                             <i class="fas fa-check"></i> حفظ كلمة المرور الجديدة
                         </button>
                     </div>

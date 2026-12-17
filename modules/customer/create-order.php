@@ -23,16 +23,48 @@ $pageActions = '
     </button>
 ';
 
-// Check incoming pre-selections
+// Check incoming pre-selections or Reorder request
 $selectedDesignId = isset($_GET['design_id']) ? (int)$_GET['design_id'] : 0;
 $selectedTailorId = isset($_GET['tailor_id']) ? (int)$_GET['tailor_id'] : 0;
+$reorderId = isset($_GET['reorder_id']) ? (int)$_GET['reorder_id'] : (isset($_POST['reorder_from_id']) ? (int)$_POST['reorder_from_id'] : 0);
+
+$reorderOrder = null;
+$reorderDetails = null;
+$reorderImages = [];
+$rejectedByTailorId = 0;
+
+if ($reorderId > 0) {
+    $roStmt = $db->prepare("
+        SELECT o.*, t.shop_name AS prev_tailor_name
+        FROM orders o
+        LEFT JOIN tailors t ON o.tailor_id = t.id
+        WHERE o.id = ? AND o.customer_id = ?
+    ");
+    $roStmt->execute([$reorderId, $customerId]);
+    $reorderOrder = $roStmt->fetch(PDO::FETCH_ASSOC);
+
+    if ($reorderOrder) {
+        $rejectedByTailorId = (int)($reorderOrder['tailor_id'] ?? 0);
+        if (!$selectedDesignId && !empty($reorderOrder['design_id'])) {
+            $selectedDesignId = (int)$reorderOrder['design_id'];
+        }
+        $rdStmt = $db->prepare("SELECT * FROM order_details WHERE order_id = ? LIMIT 1");
+        $rdStmt->execute([$reorderId]);
+        $reorderDetails = $rdStmt->fetch(PDO::FETCH_ASSOC) ?: null;
+
+        $riStmt = $db->prepare("SELECT * FROM order_images WHERE order_id = ? ORDER BY id ASC");
+        $riStmt->execute([$reorderId]);
+        $reorderImages = $riStmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+}
 
 $preselectedDesign = null;
 if ($selectedDesignId > 0) {
     $dStmt = $db->prepare("SELECT d.*, t.shop_name AS tailor_name FROM designs d LEFT JOIN tailors t ON d.tailor_id = t.id WHERE d.id = ? AND d.is_active = 1");
     $dStmt->execute([$selectedDesignId]);
     $preselectedDesign = $dStmt->fetch(PDO::FETCH_ASSOC);
-    if ($preselectedDesign && !$selectedTailorId && !empty($preselectedDesign['tailor_id'])) {
+    // When reordering a rejected order, do NOT force the rejected tailor; let customer pick another!
+    if ($preselectedDesign && !$selectedTailorId && !empty($preselectedDesign['tailor_id']) && (int)$preselectedDesign['tailor_id'] !== $rejectedByTailorId) {
         $selectedTailorId = (int)$preselectedDesign['tailor_id'];
     }
 }
@@ -71,6 +103,14 @@ $allAvailableFabrics = $fabricsStmt->fetchAll(PDO::FETCH_ASSOC);
 $selectedFabricId = isset($_GET['fabric_id']) ? (int)$_GET['fabric_id'] : 0;
 $selectedShopId = isset($_GET['shop_id']) ? (int)$_GET['shop_id'] : 0;
 
+if ($reorderOrder && !$selectedFabricId && $reorderOrder['fabric_source'] === 'shop_purchase') {
+    $rfRow = getActiveOrderFabric($db, (int)$reorderOrder['id']);
+    if ($rfRow && !empty($rfRow['fabric_id'])) {
+        $selectedFabricId = (int)$rfRow['fabric_id'];
+        $selectedShopId = (int)($rfRow['shop_id'] ?? 0);
+    }
+}
+
 if ($selectedFabricId > 0) {
     foreach ($allAvailableFabrics as $fab) {
         if ((int)$fab['id'] === $selectedFabricId) {
@@ -86,6 +126,7 @@ $measStmt->execute([$customerId]);
 $savedMeasurements = $measStmt->fetchAll(PDO::FETCH_ASSOC);
 
 $errors = [];
+$fieldErrors = [];
 
 // Handle Form Submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -103,41 +144,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $deliveryDate = !empty($_POST['delivery_date']) ? $_POST['delivery_date'] : null;
     $measurementProfileId = !empty($_POST['measurement_profile_id']) ? (int)$_POST['measurement_profile_id'] : 0;
 
-    // Validation
+    // Field-level Validation
     if ($tailorId <= 0) {
-        $errors[] = 'يُرجى اختيار الخياط / الخياط المطلوب.';
+        $msg = 'يُرجى اختيار الخياط أو المشغل المطلوب للتنفيذ.';
+        $errors[] = $msg;
+        $fieldErrors['tailor_id'] = $msg;
     }
     if (empty($itemType)) {
-        $errors[] = 'يُرجى تحديد نوع القطعة أو الموديل.';
+        $msg = 'يُرجى تحديد نوع القطعة أو الموديل.';
+        $errors[] = $msg;
+        $fieldErrors['item_type'] = $msg;
     }
     if (empty($designDesc) && !$designId) {
-        $errors[] = 'يُرجى كتابة وصف موجز للتصميم المطلوب.';
+        $msg = 'يُرجى كتابة وصف موجز للتصميم والتفاصيل المرغوبة.';
+        $errors[] = $msg;
+        $fieldErrors['design_description'] = $msg;
+    }
+    if ($fabricSource === 'shop_purchase' && $fabricId <= 0) {
+        $msg = 'عند اختيار الشراء من متاجر المنصة، يُرجى تحديد القماش المطلوب من القائمة.';
+        $errors[] = $msg;
+        $fieldErrors['fabric_id'] = $msg;
     }
 
-    // Process image upload if custom upload
+    // Process image upload if custom upload (MIME + getimagesize verified)
     $uploadedImagePath = null;
-    if (isset($_FILES['custom_image']) && $_FILES['custom_image']['error'] === UPLOAD_ERR_OK) {
-        $fileTmp = $_FILES['custom_image']['tmp_name'];
-        $fileName = $_FILES['custom_image']['name'];
-        $fileSize = $_FILES['custom_image']['size'];
-        $ext = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
-
-        $allowedExts = ['jpg', 'jpeg', 'png', 'webp'];
-        if (!in_array($ext, $allowedExts)) {
-            $errors[] = 'صيغة الصورة غير مدعومة. الصيغ المسموحة: JPG, PNG, WEBP';
-        } elseif ($fileSize > 5 * 1024 * 1024) {
-            $errors[] = 'حجم الصورة يجب ألا يتجاوز 5 ميجابايت.';
+    if (isset($_FILES['custom_image']) && $_FILES['custom_image']['error'] !== UPLOAD_ERR_NO_FILE) {
+        $upRes = uploadValidatedImage($_FILES['custom_image'], 'orders', 'order', 5, false);
+        if ($upRes['success']) {
+            $uploadedImagePath = $upRes['relative_path'];
         } else {
-            $newFileName = 'order_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
-            $destDir = ROOT_PATH . '/uploads/orders/';
-            if (!is_dir($destDir)) {
-                mkdir($destDir, 0777, true);
-            }
-            if (move_uploaded_file($fileTmp, $destDir . $newFileName)) {
-                $uploadedImagePath = 'uploads/orders/' . $newFileName;
-            } else {
-                $errors[] = 'تعذر رفع صورة التصميم. يُرجى المحاولة لاحقاً.';
-            }
+            $errors[] = $upRes['error'];
+            $fieldErrors['custom_image'] = $upRes['error'];
         }
     }
 
@@ -194,13 +231,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'updated_by'    => $currentUser['id']
             ]);
 
-            // If an image was uploaded, store in order_images
+            // If an image was uploaded, store in order_images; otherwise carry over reorder reference images if any
             if ($uploadedImagePath) {
                 $imgInsert = $db->prepare("
                     INSERT INTO order_images (order_id, image_path, caption, stage, uploaded_by, created_at)
                     VALUES (?, ?, ?, 'customer_reference', ?, NOW())
                 ");
                 $imgInsert->execute([$orderId, $uploadedImagePath, 'صورة التصميم المرفقة من العميلة', $currentUser['id']]);
+            } elseif (!empty($reorderImages)) {
+                $imgInsert = $db->prepare("
+                    INSERT INTO order_images (order_id, image_path, caption, stage, uploaded_by, created_at)
+                    VALUES (?, ?, ?, 'customer_reference', ?, NOW())
+                ");
+                foreach ($reorderImages as $rImg) {
+                    $imgInsert->execute([$orderId, $rImg['image_path'], $rImg['caption'] ?: 'صورة مرجعية من الطلب السابق', $currentUser['id']]);
+                }
             }
 
             // If measurement profile was selected, snapshot it
@@ -237,10 +282,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     $ofIns = $db->prepare("
                         INSERT INTO order_fabrics (
-                            order_id, fabric_id, shop_id, meters_ordered, unit_price, total_price, status, created_at, updated_at
-                        ) VALUES (?, ?, ?, ?, ?, ?, 'requested', NOW(), NOW())
+                            order_id, fabric_id, shop_id, meters_ordered, unit_price, total_price, status, is_active, created_at, updated_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, 'awaiting_shop_review', 1, NOW(), NOW())
                     ");
                     $ofIns->execute([$orderId, $fab['id'], $actualShopId, $actualMeters, $unitPrice, $totalPrice]);
+                    $newOfId = (int)$db->lastInsertId();
+
+                    logFabricOrderStatusChange(
+                        $db,
+                        $newOfId,
+                        null,
+                        'awaiting_shop_review',
+                        "تم اختيار القماش ({$fab['name']}) بكمية {$actualMeters} متر عند إنشاء الطلب",
+                        (int)$currentUser['id']
+                    );
 
                     // Notify Fabric Shop
                     $sUserStmt = $db->prepare("SELECT user_id FROM fabric_shops WHERE id = ?");
@@ -260,13 +315,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             // Log status history
+            $createLogTitle = $reorderOrder ? 'إعادة تقديم طلب مرفوض' : 'إنشاء طلب تفصيل جديد';
+            $createLogNote = $reorderOrder
+                ? "تم إعادة إرسال الطلب استناداً للطلب السابق ({$reorderOrder['order_number']}) مع اختيار خياط جديد، وهو بانتظار المراجعة."
+                : 'تم إنشاء الطلب بنجاح وهو بانتظار مراجعة وموافقة الخياط';
             logOrderStatusHistory(
                 $db,
                 $orderId,
                 null,
                 'pending_tailor_review',
-                'إنشاء طلب تفصيل جديد',
-                'تم إنشاء الطلب بنجاح وهو بانتظار مراجعة وموافقة الخياط',
+                $createLogTitle,
+                $createLogNote,
                 $currentUser['id']
             );
 
@@ -311,7 +370,28 @@ require_once __DIR__ . '/includes/layout-start.php';
     </div>
 <?php endif; ?>
 
-<form method="POST" action="" enctype="multipart/form-data" id="createOrderForm">
+<?php if ($reorderOrder): ?>
+    <div class="detail-panel" style="border: 2px solid #0284C7; background: #F0F9FF; margin-bottom: 1.25rem;">
+        <div class="detail-panel-body" style="padding: 1rem 1.25rem; display: flex; align-items: center; gap: 1rem;">
+            <div style="width: 44px; height: 44px; border-radius: 50%; background: #E0F2FE; color: #0284C7; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; flex-shrink: 0;">
+                <i class="fas fa-rotate-right"></i>
+            </div>
+            <div>
+                <h4 style="margin: 0 0 0.25rem; font-size: 1rem; font-weight: 800; color: #0369A1;">
+                    إعادة تقديم الطلب رقم (<?= htmlspecialchars($reorderOrder['order_number']) ?>) لدى خياط آخر
+                </h4>
+                <p style="margin: 0; font-size: 0.85rem; color: #0C4A6E;">
+                    تمت تعبئة مواصفات الموديل والقماش والصور المرفقة مسبقاً. كل ما عليكِ الآن هو <strong>اختيار خياط بديل</strong> من الخطوة 4 ثم إرسال الطلب.
+                </p>
+            </div>
+        </div>
+    </div>
+<?php endif; ?>
+
+<form method="POST" action="" enctype="multipart/form-data" id="createOrderForm"> <?= getCsrfField() ?>
+<?php if ($reorderOrder): ?>
+    <input type="hidden" name="reorder_from_id" value="<?= (int)$reorderOrder['id'] ?>">
+<?php endif; ?>
 <div class="two-col-layout">
 
     <!-- Right Column: Main Steps Form (2fr) -->
@@ -345,8 +425,11 @@ require_once __DIR__ . '/includes/layout-start.php';
                             <label style="font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem; display: block;">
                                 إرفاق صورة فوتوغرافية للتصميم أو الموديل (اختياري)
                             </label>
-                            <input type="file" name="custom_image" accept="image/*" class="form-control" style="width: 100%; padding: 0.35rem;">
-                            <small style="color: #94A3B8; font-size: 0.72rem;">يمكنك رفع صورة من هاتفك أو صورة موديل تفضلينه (JPG, PNG)</small>
+                            <input type="file" name="custom_image" accept="image/*" class="form-control <?= isset($fieldErrors['custom_image']) ? 'is-invalid' : '' ?>" style="width: 100%; padding: 0.35rem;">
+                            <?php if (isset($fieldErrors['custom_image'])): ?>
+                                <div class="field-error-text"><i class="fas fa-circle-exclamation"></i> <?= htmlspecialchars($fieldErrors['custom_image']) ?></div>
+                            <?php endif; ?>
+                            <small style="color: #94A3B8; font-size: 0.72rem;">يمكنك رفع صورة من هاتفك أو صورة موديل تفضلينه (JPG, PNG, WEBP)</small>
                         </div>
                         <div>
                             <label style="font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem; display: block;">
@@ -376,23 +459,27 @@ require_once __DIR__ . '/includes/layout-start.php';
                         <label style="font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem; display: block;">
                             نوع القطعة <span style="color: #EF4444;">*</span>
                         </label>
-                        <select name="item_type" required class="form-control searchable-select" style="width: 100%;">
+                        <select name="item_type" required class="form-control searchable-select <?= isset($fieldErrors['item_type']) ? 'is-invalid' : '' ?>" style="width: 100%;">
+                            <?php $curItemType = $_POST['item_type'] ?? ($reorderOrder['item_type'] ?? (($preselectedDesign['category'] ?? '') === 'سهرة' ? 'فستان سهرة' : (($preselectedDesign['category'] ?? '') === 'زفاف' ? 'فستان زفاف' : (($preselectedDesign['category'] ?? '') === 'عبايات' ? 'عباية مناسبات' : '')))); ?>
                             <option value="">-- اختاري نوع القطعة --</option>
-                            <option value="فستان سهرة" <?= ($preselectedDesign['category'] ?? '') === 'سهرة' ? 'selected' : '' ?>>فستان سهرة</option>
-                            <option value="فستان زفاف" <?= ($preselectedDesign['category'] ?? '') === 'زفاف' ? 'selected' : '' ?>>فستان زفاف / خطوبة</option>
-                            <option value="عباية مناسبات" <?= ($preselectedDesign['category'] ?? '') === 'عبايات' ? 'selected' : '' ?>>عباية فاخرة / بشت</option>
-                            <option value="جلابية خليجية">جلابية خليجية راقية</option>
-                            <option value="قفطان مغربي">قفطان مغربي مطرز</option>
-                            <option value="فستان ناعم">فستان ناعم / يومي</option>
-                            <option value="أخرى">قطعة مخصصة أخرى</option>
+                            <option value="فستان سهرة" <?= $curItemType === 'فستان سهرة' ? 'selected' : '' ?>>فستان سهرة</option>
+                            <option value="فستان زفاف" <?= $curItemType === 'فستان زفاف' ? 'selected' : '' ?>>فستان زفاف / خطوبة</option>
+                            <option value="عباية مناسبات" <?= $curItemType === 'عباية مناسبات' ? 'selected' : '' ?>>عباية فاخرة / بشت</option>
+                            <option value="جلابية خليجية" <?= $curItemType === 'جلابية خليجية' ? 'selected' : '' ?>>جلابية خليجية راقية</option>
+                            <option value="قفطان مغربي" <?= $curItemType === 'قفطان مغربي' ? 'selected' : '' ?>>قفطان مغربي مطرز</option>
+                            <option value="فستان ناعم" <?= $curItemType === 'فستان ناعم' ? 'selected' : '' ?>>فستان ناعم / يومي</option>
+                            <option value="أخرى" <?= $curItemType === 'أخرى' ? 'selected' : '' ?>>قطعة مخصصة أخرى</option>
                         </select>
+                        <?php if (isset($fieldErrors['item_type'])): ?>
+                            <div class="field-error-text"><i class="fas fa-circle-exclamation"></i> <?= htmlspecialchars($fieldErrors['item_type']) ?></div>
+                        <?php endif; ?>
                     </div>
 
                     <div>
                         <label style="font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem; display: block;">
                             تاريخ التسليم المستهدف / موعد المناسبة (اختياري)
                         </label>
-                        <input type="date" name="delivery_date" min="<?= date('Y-m-d', strtotime('+7 days')) ?>" class="form-control" style="width: 100%;">
+                        <input type="date" name="delivery_date" value="<?= htmlspecialchars($_POST['delivery_date'] ?? '') ?>" min="<?= date('Y-m-d', strtotime('+7 days')) ?>" class="form-control" style="width: 100%;">
                     </div>
                 </div>
 
@@ -400,7 +487,10 @@ require_once __DIR__ . '/includes/layout-start.php';
                     <label style="font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem; display: block;">
                         وصف التفصيل والتعديلات المرغوبة <span style="color: #EF4444;">*</span>
                     </label>
-                    <textarea name="design_description" rows="3" required placeholder="اذكري تفاصيل القصة، الأكمام، طول الفستان، نوع الياقة، وأي تفضيلات شخصية..." class="form-control" style="width: 100%; font-family: inherit;"><?= htmlspecialchars($preselectedDesign['description'] ?? '') ?></textarea>
+                    <textarea name="design_description" rows="3" required placeholder="اذكري تفاصيل القصة، الأكمام، طول الفستان، نوع الياقة، وأي تفضيلات شخصية..." class="form-control <?= isset($fieldErrors['design_description']) ? 'is-invalid' : '' ?>" style="width: 100%; font-family: inherit;"><?= htmlspecialchars($_POST['design_description'] ?? ($reorderDetails['design_description'] ?? ($preselectedDesign['description'] ?? ''))) ?></textarea>
+                    <?php if (isset($fieldErrors['design_description'])): ?>
+                        <div class="field-error-text"><i class="fas fa-circle-exclamation"></i> <?= htmlspecialchars($fieldErrors['design_description']) ?></div>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>
@@ -414,38 +504,39 @@ require_once __DIR__ . '/includes/layout-start.php';
                 </div>
             </div>
             <div class="detail-panel-body">
+                <?php $curFabricSource = $_POST['fabric_source'] ?? ($reorderOrder['fabric_source'] ?? (($selectedFabricId > 0) ? 'shop_purchase' : 'customer_provided')); ?>
                 <div style="display: flex; gap: 1.5rem; margin-bottom: 1rem; flex-wrap: wrap;">
                     <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; background: #F8FAFC; padding: 0.6rem 1rem; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 0.88rem;">
-                        <input type="radio" name="fabric_source" value="customer_provided" id="radioCustomerProvided" <?= ($selectedFabricId > 0) ? '' : 'checked' ?> onchange="toggleFabricSourceSection()">
+                        <input type="radio" name="fabric_source" value="customer_provided" id="radioCustomerProvided" <?= ($curFabricSource !== 'shop_purchase') ? 'checked' : '' ?> onchange="toggleFabricSourceSection()">
                         <span><strong>أنا سأوفر القماش بنفسي</strong></span>
                     </label>
 
                     <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; background: #F8FAFC; padding: 0.6rem 1rem; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 0.88rem;">
-                        <input type="radio" name="fabric_source" value="shop_purchase" id="radioShopPurchase" <?= ($selectedFabricId > 0) ? 'checked' : '' ?> onchange="toggleFabricSourceSection()">
+                        <input type="radio" name="fabric_source" value="shop_purchase" id="radioShopPurchase" <?= ($curFabricSource === 'shop_purchase') ? 'checked' : '' ?> onchange="toggleFabricSourceSection()">
                         <span><strong style="color: #059669;"><i class="fas fa-store"></i> شراء القماش من متاجر المنصة</strong></span>
                     </label>
                 </div>
 
                 <!-- Case A: Customer Provided Fabric -->
-                <div id="customerProvidedSection" style="<?= ($selectedFabricId > 0) ? 'display: none;' : '' ?>">
+                <div id="customerProvidedSection" style="<?= ($curFabricSource === 'shop_purchase') ? 'display: none;' : '' ?>">
                     <div class="form-grid-2">
                         <div>
                             <label style="font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem; display: block;">
                                 نوع القماش الذي ستوفرينه (مثال: حرير، كريب، شيفون، دانتيل)
                             </label>
-                            <input type="text" name="fabric_type_required" placeholder="مثال: كريب إيطالي ملكي" class="form-control" style="width: 100%;">
+                            <input type="text" name="fabric_type_required" value="<?= htmlspecialchars($_POST['fabric_type_required'] ?? ($reorderDetails['fabric_type_required'] ?? '')) ?>" placeholder="مثال: كريب إيطالي ملكي" class="form-control" style="width: 100%;">
                         </div>
                         <div>
                             <label style="font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem; display: block;">
                                 الأمتار المقدرة لديكِ (بالمتر)
                             </label>
-                            <input type="number" step="0.25" min="1" max="50" name="meters_required" id="metersInputCust" placeholder="مثال: 3.5" class="form-control" style="width: 100%;">
+                            <input type="number" step="0.25" min="1" max="50" name="meters_required" id="metersInputCust" value="<?= htmlspecialchars((string)($_POST['meters_required'] ?? ($reorderDetails['meters_required'] ?? ''))) ?>" placeholder="مثال: 3.5" class="form-control" style="width: 100%;">
                         </div>
                     </div>
                 </div>
 
                 <!-- Case B: Purchase Fabric from Platform Shops -->
-                <div id="shopPurchaseSection" style="<?= ($selectedFabricId > 0) ? '' : 'display: none;' ?>">
+                <div id="shopPurchaseSection" style="<?= ($curFabricSource === 'shop_purchase') ? '' : 'display: none;' ?>">
                     <div class="form-grid-2" style="margin-bottom: 1rem;">
                         <div>
                             <label style="font-size: 0.82rem; font-weight: 700; color: #1E293B; margin-bottom: 0.35rem; display: block;">
@@ -459,13 +550,16 @@ require_once __DIR__ . '/includes/layout-start.php';
                                     </option>
                                 <?php endforeach; ?>
                             </select>
+                            <?php if (isset($fieldErrors['fabric_id'])): ?>
+                                <div class="field-error-text"><i class="fas fa-circle-exclamation"></i> <?= htmlspecialchars($fieldErrors['fabric_id']) ?></div>
+                            <?php endif; ?>
                         </div>
 
                         <div>
                             <label style="font-size: 0.82rem; font-weight: 700; color: #1E293B; margin-bottom: 0.35rem; display: block;">
                                 <i class="fas fa-scroll" style="color: #059669;"></i> اختاري القماش المطلوب <span style="color: #EF4444;">*</span>
                             </label>
-                            <select name="fabric_id" id="fabricSelect" class="form-control" style="width: 100%;" onchange="updateSelectedFabricPreview()">
+                            <select name="fabric_id" id="fabricSelect" class="form-control <?= isset($fieldErrors['fabric_id']) ? 'is-invalid' : '' ?>" style="width: 100%;" onchange="updateSelectedFabricPreview()">
                                 <option value="" data-price="0" data-shop="" data-name="" data-type="" data-color="" data-image="">-- اختاري القماش المطلوب --</option>
                                 <?php foreach ($allAvailableFabrics as $fab): 
                                     $fabImg = fabricImageUrl($fab['image_path']);
@@ -482,6 +576,9 @@ require_once __DIR__ . '/includes/layout-start.php';
                                     </option>
                                 <?php endforeach; ?>
                             </select>
+                            <?php if (isset($fieldErrors['fabric_id'])): ?>
+                                <div class="field-error-text"><i class="fas fa-circle-exclamation"></i> <?= htmlspecialchars($fieldErrors['fabric_id']) ?></div>
+                            <?php endif; ?>
                         </div>
                     </div>
 
@@ -525,14 +622,25 @@ require_once __DIR__ . '/includes/layout-start.php';
                 </div>
             </div>
             <div class="detail-panel-body">
-                <select name="tailor_id" id="tailorSelect" required class="form-control searchable-select" style="width: 100%;">
-                    <option value="">-- اختاري الخياط من القائمة --</option>
-                    <?php foreach ($tailorsList as $t): ?>
-                        <option value="<?= $t['id'] ?>" <?= $selectedTailorId == $t['id'] ? 'selected' : '' ?>>
-                            <?= htmlspecialchars($t['shop_name']) ?> — <?= htmlspecialchars($t['city']) ?> (تخصص: <?= htmlspecialchars($t['specialization'] ?: 'فساتين نسائية') ?> - تقييم <?= number_format($t['rating_avg'] ?? 5, 1) ?> من 5)
+                <select name="tailor_id" id="tailorSelect" required class="form-control searchable-select <?= isset($fieldErrors['tailor_id']) ? 'is-invalid' : '' ?>" style="width: 100%;">
+                    <option value="">-- اختاري الخياط الجديد من القائمة --</option>
+                    <?php $curTailorId = (int)($_POST['tailor_id'] ?? $selectedTailorId); ?>
+                    <?php foreach ($tailorsList as $t): 
+                        $wasRejectedByThisTailor = ($rejectedByTailorId > 0 && (int)$t['id'] === $rejectedByTailorId);
+                    ?>
+                        <option value="<?= $t['id'] ?>" <?= $curTailorId == $t['id'] ? 'selected' : '' ?>>
+                            <?= htmlspecialchars($t['shop_name']) ?> — <?= htmlspecialchars($t['city']) ?> (تخصص: <?= htmlspecialchars($t['specialization'] ?: 'فساتين نسائية') ?> - تقييم <?= number_format($t['rating_avg'] ?? 5, 1) ?> من 5)<?= $wasRejectedByThisTailor ? ' [اعتذر عن الطلب السابق]' : '' ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
+                <?php if ($rejectedByTailorId > 0): ?>
+                    <small style="display: block; margin-top: 0.4rem; color: #0369A1; font-weight: 600;">
+                        <i class="fas fa-circle-info"></i> يُرجى اختيار خياط بديل غير الخياط الذي اعتذر عن الطلب السابق.
+                    </small>
+                <?php endif; ?>
+                <?php if (isset($fieldErrors['tailor_id'])): ?>
+                    <div class="field-error-text"><i class="fas fa-circle-exclamation"></i> <?= htmlspecialchars($fieldErrors['tailor_id']) ?></div>
+                <?php endif; ?>
             </div>
         </div>
 
@@ -562,7 +670,7 @@ require_once __DIR__ . '/includes/layout-start.php';
                         <label style="font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem; display: block;">
                             ملاحظات خاصة بالمقاس والراحة
                         </label>
-                        <input type="text" name="special_instructions" placeholder="مثال: يفضل وسع إضافي في منطقة الخصر..." class="form-control" style="width: 100%;">
+                        <input type="text" name="special_instructions" value="<?= htmlspecialchars($_POST['special_instructions'] ?? ($reorderOrder['notes'] ?? ($reorderDetails['special_instructions'] ?? ''))) ?>" placeholder="مثال: يفضل وسع إضافي في منطقة الخصر..." class="form-control" style="width: 100%;">
                     </div>
                 </div>
             </div>
