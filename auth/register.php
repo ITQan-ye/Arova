@@ -154,9 +154,12 @@ $pageTitle = "إنشاء حساب جديد — AROVA";
             <span>العودة للرئيسية</span>
         </a>
         <div class="auth-visual-main">
-            <!-- Animated Image Card with Different Fashion Image -->
+            <!-- Animated Image Card with Admin-Configurable Fashion Image -->
             <div class="auth-visual-image-box">
-                <img src="<?= asset('img/f3.png') ?>" alt="AROVA Bespoke Tailoring" class="auth-visual-img">
+                <img src="<?= htmlspecialchars(heroImageUrl(getSystemSetting('auth_register_image', 'img/f3.png'))) ?>"
+                     alt="AROVA Bespoke Tailoring"
+                     class="auth-visual-img"
+                     onerror="this.onerror=null; this.src='<?= asset('img/f3.png') ?>';">
             </div>
 
             <!-- Centered Text Directly Underneath the Image -->

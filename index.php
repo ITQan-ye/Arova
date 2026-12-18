@@ -117,13 +117,13 @@ require_once __DIR__ . '/includes/header.php';
                     <div class="hero-content">
                         <div class="hero-badge">
                             <i class="fa-solid fa-sparkles text-gold" style="margin-left: 6px;"></i>
-                            <span>أقمشة أصلية وخامات حصرية</span>
+                            <span><?= htmlspecialchars(getSystemSetting('hero_slide3_badge', 'أقمشة أصلية وخامات حصرية')) ?></span>
                         </div>
                         <h1 class="hero-title">
-                            أفخر أنواع الحرير <span>والدانتيل والأقمشة العالمية</span>
+                            <?= getSystemSetting('hero_slide3_title', 'أفخر أنواع الحرير <span>والدانتيل والأقمشة العالمية</span>') ?>
                         </h1>
                         <p class="hero-description">
-                            تنسيق مباشر ومضمون مع كبرى متاجر الأقمشة لتوريد الخامة المختارة لخياط التفصيل ً مع فحص دقيق للجودة والمواصفات.
+                            <?= nl2br(htmlspecialchars(getSystemSetting('hero_slide3_description', 'تنسيق مباشر ومضمون مع كبرى متاجر الأقمشة لتوريد الخامة المختارة لخياط التفصيل مع فحص دقيق للجودة والمواصفات.'))) ?>
                         </p>
                         <div class="hero-buttons">
                             <a href="<?= getBaseUrl('fabric-shops.php') ?>" class="btn btn-hero-primary">متاجر الأقمشة</a>
@@ -132,7 +132,10 @@ require_once __DIR__ . '/includes/header.php';
                         </div>
                     </div>
                     <div class="hero-visual">
-                        <img src="<?= asset('img/f3.png') ?>" alt="أفخر خامات الأقمشة والحرير" class="hero-cutout-img">
+                        <img src="<?= htmlspecialchars(heroImageUrl(getSystemSetting('hero_slide3_image', 'img/f3.png'))) ?>"
+                             alt="أفخر خامات الأقمشة والحرير"
+                             class="hero-cutout-img"
+                             onerror="this.onerror=null; this.src='<?= asset('img/f3.png') ?>';">
                     </div>
                 </div>
             </div>

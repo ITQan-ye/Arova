@@ -165,7 +165,10 @@ $pageTitle = "تسجيل الدخول  — AROVA";
         <div class="auth-visual-main">
             <!-- Animated Image Card -->
             <div class="auth-visual-image-box">
-                <img src="<?= asset('img/fashion2.png') ?>" alt="AROVA Haute Couture" class="auth-visual-img">
+                <img src="<?= htmlspecialchars(heroImageUrl(getSystemSetting('auth_login_image', 'img/fashion2.png'))) ?>"
+                     alt="AROVA Haute Couture"
+                     class="auth-visual-img"
+                     onerror="this.onerror=null; this.src='<?= asset('img/fashion2.png') ?>';">
             </div>
 
             <!-- Centered Text Directly Underneath the Image -->
@@ -176,7 +179,7 @@ $pageTitle = "تسجيل الدخول  — AROVA";
                 </span>
                 <h2 class="visual-headline">عالمكِ المتكامل لتصميم وتفصيل فستان أحلامكِ</h2>
                 <p class="visual-subtext">
-                    دورة طلب متكاملة ة تربطكِ بأمهر الخياطين ومتاجر الأقمشة بدقة متناهية، من اختيار القماش وحتى تجربة واستلام القطعة المكتملة.
+                    دورة طلب متكاملة تربطكِ بأمهر الخياطين ومتاجر الأقمشة بدقة متناهية، من اختيار القماش وحتى تجربة واستلام القطعة المكتملة.
                 </p>
                 <!-- <div class="preview-steps">
                     <div class="step-item">العميلة (2001)</div>
@@ -189,7 +192,7 @@ $pageTitle = "تسجيل الدخول  — AROVA";
 
         <div class="auth-visual-footer">
             <span>© <?= date('Y') ?> منصة <?= APP_NAME ?>. كافة الحقوق محفوظة.</span>
-            <span>.</span>
+            <span>تصميم وأداء احترافي</span>
         </div>
     </section>
 

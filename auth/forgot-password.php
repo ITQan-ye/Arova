@@ -197,7 +197,10 @@ $pageTitle = "استعادة كلمة المرور — AROVA";
         </a>
         <div class="auth-visual-main">
             <div class="auth-visual-image-box">
-                <img src="<?= asset('img/fashion2.png') ?>" alt="AROVA Security" class="auth-visual-img">
+                <img src="<?= htmlspecialchars(heroImageUrl(getSystemSetting('auth_login_image', 'img/fashion2.png'))) ?>"
+                     alt="AROVA Security"
+                     class="auth-visual-img"
+                     onerror="this.onerror=null; this.src='<?= asset('img/fashion2.png') ?>';">
             </div>
             <div class="auth-visual-content-center">
                 <span class="visual-badge"><i class="fa-solid fa-shield-halved"></i> حماية وأمان الحساب</span>

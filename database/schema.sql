@@ -713,5 +713,13 @@ INSERT INTO `system_settings` (`setting_key`, `setting_value`, `setting_group`, 
 ('site_tagline', 'المنصة الرائدة لإدارة وتفصيل الأزياء النسائية', 'general', 'الوصف المختصر'),
 ('max_login_attempts', '5', 'security', 'أقصى عدد محاولات دخول خاطئة قبل الحظر المؤقت'),
 ('lockout_time_minutes', '15', 'security', 'مدة الحظر المؤقت بالدقائق'),
-('customer_auto_active', '1', 'auth', 'تفعيل حساب العميلة مباشرة عند التسجيل (1=نعم)');
+('customer_auto_active', '1', 'security', 'تفعيل حساب العميلة مباشرة عند التسجيل (1=نعم)'),
+('hero_image', 'hero_fashion.png', 'hero', 'صورة الشريحة الأولى في واجهة الهيرو'),
+('hero_slide2_image', 'hero_fashion2.png', 'hero', 'صورة الشريحة الثانية في واجهة الهيرو'),
+('hero_slide3_badge', 'أقمشة أصلية وخامات حصرية', 'hero', 'نص الشارة الترويجية للشريحة الثالثة في الهيرو'),
+('hero_slide3_title', 'أفخر أنواع الحرير <span class="text-gradient">والدانتيل والأقمشة العالمية</span>', 'hero', 'العنوان الرئيسي للشريحة الثالثة في واجهة الهيرو'),
+('hero_slide3_description', 'تنسيق مباشر ومضمون مع كبرى متاجر الأقمشة لتوريد الخامة المختارة لخياط التفصيل مع فحص دقيق للجودة والمواصفات.', 'hero', 'الوصف الترويجي للشريحة الثالثة في واجهة الهيرو'),
+('hero_slide3_image', 'img/f3.png', 'hero', 'صورة الشريحة الثالثة في واجهة الهيرو'),
+('auth_login_image', 'img/fashion2.png', 'hero', 'صورة واجهة صفحة تسجيل الدخول'),
+('auth_register_image', 'img/f3.png', 'hero', 'صورة واجهة صفحة إنشاء حساب جديد');
 

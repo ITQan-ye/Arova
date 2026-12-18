@@ -42,22 +42,23 @@ assertTrue(in_array('customer_settings', $tables, true), 'customer_settings tabl
 assertTrue(in_array('tailor_settings', $tables, true), 'tailor_settings table exists');
 assertTrue(in_array('fabric_shop_settings', $tables, true), 'fabric_shop_settings table exists');
 
-// 2. Verify all demo accounts exist & Password@123 works & Email lookup works
-$accounts = [
-    ['1001', 'admin', 'admin@avora.ye', '774718164', 'active'],
-    ['1002', 'employee', 'employee@avora.ye', '771002002', 'active'],
-    ['2001', 'customer', 'sara@avora.ye', '777111222', 'active'],
-    ['3001', 'tailor', 'halawa@avora.ye', '770112201', 'active'],
-    ['4001', 'fabric_shop', 'silk.palace@avora.ye', '771122331', 'active'],
-    ['2999', 'customer', 'suspended@avora.ye', '772999999', 'suspended'],
-];
-foreach ($accounts as [$uname, $role, $email, $phone, $expectedStatus]) {
-    $stmt = $db->prepare("SELECT * FROM users WHERE username = ? OR phone_number = ? OR LOWER(email) = LOWER(?) LIMIT 1");
-    $stmt->execute([$email, $email, $email]);
-    $u = $stmt->fetch(PDO::FETCH_ASSOC);
-    assertTrue($u && $u['username'] === $uname && $u['role'] === $role && $u['status'] === $expectedStatus, "Email lookup resolves user {$uname} ({$role})");
-    assertTrue($u && password_verify('Password@123', $u['password_hash']), "Unified password Password@123 verifies for {$uname}");
-}
+// 2. Verify clean Admin-only DB & Email/Serial/Phone login lookup + Password@123
+$usersCount = (int)$db->query("SELECT COUNT(*) FROM users")->fetchColumn();
+assertTrue($usersCount === 1, 'Clean DB contains Admin account only (no dummy users)');
+
+$stmt = $db->prepare("SELECT * FROM users WHERE username = ? OR phone_number = ? OR LOWER(email) = LOWER(?) LIMIT 1");
+$stmt->execute(['admin@avora.ye', 'admin@avora.ye', 'admin@avora.ye']);
+$adminRow = $stmt->fetch(PDO::FETCH_ASSOC);
+assertTrue($adminRow && $adminRow['username'] === '1001' && $adminRow['role'] === 'admin' && $adminRow['status'] === 'active', 'Email lookup resolves Admin user 1001');
+assertTrue($adminRow && password_verify('Password@123', $adminRow['password_hash']), 'Admin password Password@123 verifies for 1001');
+
+// 2b. Verify Hero & Auth customizable image settings + wiring
+$imgKeysCheck = ['hero_image', 'hero_slide2_image', 'hero_slide3_image', 'auth_login_image', 'auth_register_image'];
+$savedImgKeys = $db->query("SELECT setting_key FROM system_settings WHERE setting_key IN ('hero_image','hero_slide2_image','hero_slide3_image','auth_login_image','auth_register_image')")->fetchAll(PDO::FETCH_COLUMN);
+assertTrue(count($savedImgKeys) === 5, 'All 5 Hero & Auth customizable image settings exist in system_settings');
+assertTrue(strpos(file_get_contents(__DIR__ . '/../auth/login.php'), "getSystemSetting('auth_login_image'") !== false, 'auth/login.php reads auth_login_image setting');
+assertTrue(strpos(file_get_contents(__DIR__ . '/../auth/register.php'), "getSystemSetting('auth_register_image'") !== false, 'auth/register.php reads auth_register_image setting');
+assertTrue(strpos(file_get_contents(__DIR__ . '/../index.php'), "getSystemSetting('hero_slide3_image'") !== false, 'index.php reads hero_slide3_image setting');
 
 // 3. CSRF Token generation & validation
 $tok = generateCsrfToken();
@@ -111,20 +112,51 @@ assertTrue(file_exists(__DIR__ . '/../auth/forgot-password.php'), 'auth/forgot-p
 assertTrue(file_exists(__DIR__ . '/../terms.php'), 'terms.php exists');
 assertTrue(file_exists(__DIR__ . '/../privacy.php'), 'privacy.php exists');
 
-// 7. Full End-to-End Fabric Lifecycle, Execution Gate, Rejection & Replacement Preservation Test
-$db->beginTransaction();
-try {
-    $custRow = $db->query("SELECT c.id, c.user_id FROM customers c JOIN users u ON c.user_id = u.id WHERE u.username = '2001' LIMIT 1")->fetch();
-    $tailorRow = $db->query("SELECT t.id, t.user_id FROM tailors t JOIN users u ON t.user_id = u.id WHERE u.username = '3001' LIMIT 1")->fetch();
-    $f1 = $db->query("SELECT id, shop_id, price_per_meter FROM fabrics LIMIT 1")->fetch();
-    $f2 = $db->query("SELECT id, shop_id, price_per_meter FROM fabrics ORDER BY id DESC LIMIT 1")->fetch();
+// 7. Full End-to-End Fabric Lifecycle, Execution Gate, Rejection, Replacement, Stepper & Settlement Test
+// Uses ephemeral test actors created and completely cleaned up in finally so clean DB stays Admin-only.
+$tempUserIds = [];
+$tempOrderId = 0;
+$origSequences = $db->query("SELECT role_type, current_number FROM user_sequences")->fetchAll(PDO::FETCH_KEY_PAIR);
 
-    assertTrue((bool)$custRow && (bool)$tailorRow && (bool)$f1 && (bool)$f2, 'Seeded test actors & fabrics loaded');
+try {
+    $hash = password_hash('Password@123', PASSWORD_BCRYPT);
+
+    $db->prepare("INSERT INTO users (username, password_hash, role, full_name, phone_number, email, status) VALUES ('9901', ?, 'customer', 'عميلة اختبار مؤقتة', '779901001', 'tmpcust@test.local', 'active')")->execute([$hash]);
+    $cUid = (int)$db->lastInsertId();
+    $tempUserIds[] = $cUid;
+    $db->prepare("INSERT INTO customers (user_id, city) VALUES (?, 'صنعاء')")->execute([$cUid]);
+    $cId = (int)$db->lastInsertId();
+
+    $db->prepare("INSERT INTO users (username, password_hash, role, full_name, phone_number, email, status) VALUES ('9902', ?, 'tailor', 'خياط اختبار مؤقت', '779902002', 'tmptailor@test.local', 'active')")->execute([$hash]);
+    $tUid = (int)$db->lastInsertId();
+    $tempUserIds[] = $tUid;
+    $db->prepare("INSERT INTO tailors (user_id, shop_name, city, address, is_verified) VALUES (?, 'مشغل اختبار مؤقت', 'صنعاء', 'عنوان اختبار', 1)")->execute([$tUid]);
+    $tId = (int)$db->lastInsertId();
+
+    $db->prepare("INSERT INTO users (username, password_hash, role, full_name, phone_number, email, status) VALUES ('9903', ?, 'fabric_shop', 'متجر اختبار مؤقت', '779903003', 'tmpshop@test.local', 'active')")->execute([$hash]);
+    $sUid = (int)$db->lastInsertId();
+    $tempUserIds[] = $sUid;
+    $db->prepare("INSERT INTO fabric_shops (user_id, shop_name, city, address, is_verified) VALUES (?, 'متجر اختبار مؤقت', 'صنعاء', 'عنوان اختبار', 1)")->execute([$sUid]);
+    $sId = (int)$db->lastInsertId();
+
+    $catId = (int)$db->query("SELECT id FROM fabric_categories LIMIT 1")->fetchColumn() ?: null;
+    $db->prepare("INSERT INTO fabrics (shop_id, category_id, name, fabric_type, color, price_per_meter, available_meters, image_path, is_available) VALUES (?, ?, 'قماش اختبار 1', 'حرير', 'عاجي', 5000, 30, 'f1.png', 1)")->execute([$sId, $catId]);
+    $f1Id = (int)$db->lastInsertId();
+    $db->prepare("INSERT INTO fabrics (shop_id, category_id, name, fabric_type, color, price_per_meter, available_meters, image_path, is_available) VALUES (?, ?, 'قماش اختبار 2', 'كريب', 'عنابي', 6000, 30, 'f2.png', 1)")->execute([$sId, $catId]);
+    $f2Id = (int)$db->lastInsertId();
+
+    $custRow = ['id' => $cId, 'user_id' => $cUid];
+    $tailorRow = ['id' => $tId, 'user_id' => $tUid];
+    $f1 = ['id' => $f1Id, 'shop_id' => $sId, 'price_per_meter' => 5000.0];
+    $f2 = ['id' => $f2Id, 'shop_id' => $sId, 'price_per_meter' => 6000.0];
+
+    assertTrue($cId > 0 && $tId > 0 && $f1Id > 0 && $f2Id > 0, 'Ephemeral test actors & fabrics prepared');
 
     $ordNum = 'ORD-TEST-' . time();
     $db->prepare("INSERT INTO orders (order_number, customer_id, tailor_id, design_source, item_type, fabric_source, status, execution_stage, tailoring_price) VALUES (?, ?, ?, 'custom_upload', 'فستان سهرة', 'shop_purchase', 'awaiting_fabric', 'none', 15000)")
        ->execute([$ordNum, $custRow['id'], $tailorRow['id']]);
     $testOrderId = (int)$db->lastInsertId();
+    $tempOrderId = $testOrderId;
 
     // Customer selects Fabric 1
     $db->prepare("INSERT INTO order_fabrics (order_id, fabric_id, shop_id, meters_ordered, unit_price, total_price, status, is_active) VALUES (?, ?, ?, 3.5, ?, ?, 'awaiting_shop_review', 1)")
@@ -148,7 +180,7 @@ try {
     assertTrue($gateSent['allowed'] === false && $orderRow['status'] === 'awaiting_fabric', 'Sending fabric from shop does NOT unlock execution until tailor confirms');
 
     // Tailor REJECTS Fabric 1 with reason
-    $db->prepare("UPDATE order_fabrics SET status = 'rejected_by_tailor', is_active = 0, rejection_reason = 'الخامة غير مناسبة للتصميم', rejected_by = ?, rejected_at = NOW() WHERE id = ?")
+    $db->prepare("UPDATE order_fabrics SET status = 'rejected_by_tailor', is_active = 0, shop_settlement_status = 'not_required', rejection_reason = 'الخامة غير مناسبة للتصميم', rejected_by = ?, rejected_at = NOW() WHERE id = ?")
        ->execute([$tailorRow['user_id'], $of1Id]);
     logFabricOrderStatusChange($db, $of1Id, 'sent_to_tailor', 'rejected_by_tailor', 'الخامة غير مناسبة للتصميم', (int)$tailorRow['user_id']);
 
@@ -176,61 +208,52 @@ try {
     assertTrue($finSumBefore['unpaid_shop_count'] >= 1, 'Tailor financial summary detects unpaid shop fabric');
     assertTrue($finSumBefore['total_customer_billed'] >= (15000 + ($f2['price_per_meter'] * 4.0)), 'Tailor financial summary includes tailoring + fabric in total customer billed');
 
-    // Interactive Stepper Helper Transitions (Shop -> sent_to_tailor, Tailor -> sewing)
-    $shopRowInfo = $db->query("SELECT id, shop_name, user_id FROM fabric_shops WHERE id = " . (int)$f2['shop_id'])->fetch(PDO::FETCH_ASSOC);
+    // Interactive Stepper Helper Transitions (Shop -> preparing, Tailor -> sewing)
     $of2Full = $db->query("SELECT ofb.*, o.order_number FROM order_fabrics ofb JOIN orders o ON ofb.order_id = o.id WHERE ofb.id = {$of2Id}")->fetch(PDO::FETCH_ASSOC);
-    $shopStepperRes = updateShopFabricOrderStatus($db, $of2Id, $of2Full, (int)$shopRowInfo['id'], (string)$shopRowInfo['shop_name'], (int)$shopRowInfo['user_id'], 'preparing', 'نقر أيقونة التجهيز');
+    $shopStepperRes = updateShopFabricOrderStatus($db, $of2Id, $of2Full, $sId, 'متجر اختبار مؤقت', $sUid, 'preparing', 'نقر أيقونة التجهيز');
     assertTrue(!empty($shopStepperRes['success']) && $db->query("SELECT status FROM order_fabrics WHERE id = {$of2Id}")->fetchColumn() === 'preparing', 'updateShopFabricOrderStatus updates fabric status from stepper');
 
     $orderRow = $db->query("SELECT * FROM orders WHERE id = {$testOrderId}")->fetch(PDO::FETCH_ASSOC);
     $tailorStepperRes = updateTailorOrderExecutionStage($db, $orderRow, (int)$tailorRow['id'], (int)$tailorRow['user_id'], 'sewing', 'نقر أيقونة الخياطة');
     assertTrue(!empty($tailorStepperRes['success']) && $db->query("SELECT execution_stage FROM orders WHERE id = {$testOrderId}")->fetchColumn() === 'sewing', 'updateTailorOrderExecutionStage updates execution_stage from stepper');
 
-    $db->rollBack();
+    // Tailor settles unpaid fabric to Fabric Shop via settleOrderFabricToShop
+    $fabTotal = (float)$f2['price_per_meter'] * 4.0;
+    $settleRes = settleOrderFabricToShop($db, $of2Id, (int)$tailorRow['id'], (int)$tailorRow['user_id'], 'اختبار سداد للمتجر');
+    assertTrue(!empty($settleRes['success']) && (float)$settleRes['amount'] === $fabTotal, 'settleOrderFabricToShop succeeds and records exact fabric amount');
+
+    $ofAfter = $db->query("SELECT shop_settlement_status, shop_payment_id FROM order_fabrics WHERE id = {$of2Id}")->fetch(PDO::FETCH_ASSOC);
+    assertTrue($ofAfter && $ofAfter['shop_settlement_status'] === 'paid' && !empty($ofAfter['shop_payment_id']), 'order_fabrics marked paid with shop_payment_id');
+
+    $payAfter = $db->query("SELECT payment_for, payer_user_id, receiver_user_id, amount, status FROM payments WHERE id = " . (int)$ofAfter['shop_payment_id'])->fetch(PDO::FETCH_ASSOC);
+    assertTrue($payAfter && $payAfter['payment_for'] === 'fabric' && (int)$payAfter['payer_user_id'] === $tUid && (int)$payAfter['receiver_user_id'] === $sUid && $payAfter['status'] === 'paid', 'Payment ledger records Tailor -> Fabric Shop transfer cleanly');
+
 } catch (Throwable $e) {
-    if ($db->inTransaction()) {
-        $db->rollBack();
-    }
-    echo "[ERROR] Exception in lifecycle test: " . $e->getMessage() . "\n";
+    echo "[ERROR] Exception in lifecycle/settlement test: " . $e->getMessage() . "\n";
     $failed++;
-}
-
-// Standalone Settlement Test (verifies settleOrderFabricToShop transaction + payments ledger)
-try {
-    $custRow   = $db->query("SELECT id, user_id FROM customers LIMIT 1")->fetch(PDO::FETCH_ASSOC);
-    $tailorRow = $db->query("SELECT id, user_id FROM tailors LIMIT 1")->fetch(PDO::FETCH_ASSOC);
-    $fabRow    = $db->query("SELECT id, shop_id, price_per_meter FROM fabrics LIMIT 1")->fetch(PDO::FETCH_ASSOC);
-
-    if ($custRow && $tailorRow && $fabRow) {
-        $ordNum = 'TEST-STL-' . random_int(10000, 99999);
-        $db->prepare("INSERT INTO orders (order_number, customer_id, tailor_id, design_source, item_type, fabric_source, status, tailoring_price) VALUES (?, ?, ?, 'custom_upload', 'فستان اختبار تسديد', 'shop_purchase', 'completed', 20000)")
-           ->execute([$ordNum, $custRow['id'], $tailorRow['id']]);
-        $stlOrderId = (int)$db->lastInsertId();
-
-        $fabTotal = (float)$fabRow['price_per_meter'] * 2.0;
-        $db->prepare("INSERT INTO order_fabrics (order_id, fabric_id, shop_id, meters_ordered, unit_price, total_price, status, is_active, shop_settlement_status) VALUES (?, ?, ?, 2.0, ?, ?, 'received_by_tailor', 1, 'unpaid')")
-           ->execute([$stlOrderId, $fabRow['id'], $fabRow['shop_id'], $fabRow['price_per_meter'], $fabTotal]);
-        $stlOfId = (int)$db->lastInsertId();
-
-        $shopUserId = (int)$db->query("SELECT user_id FROM fabric_shops WHERE id = " . (int)$fabRow['shop_id'])->fetchColumn();
-
-        $settleRes = settleOrderFabricToShop($db, $stlOfId, (int)$tailorRow['id'], (int)$tailorRow['user_id'], 'اختبار سداد للمتجر');
-        assertTrue(!empty($settleRes['success']) && (float)$settleRes['amount'] === $fabTotal, 'settleOrderFabricToShop succeeds and records exact fabric amount');
-
-        $ofAfter = $db->query("SELECT shop_settlement_status, shop_payment_id FROM order_fabrics WHERE id = {$stlOfId}")->fetch(PDO::FETCH_ASSOC);
-        assertTrue($ofAfter && $ofAfter['shop_settlement_status'] === 'paid' && !empty($ofAfter['shop_payment_id']), 'order_fabrics marked paid with shop_payment_id');
-
-        $payAfter = $db->query("SELECT payment_for, payer_user_id, receiver_user_id, amount, status FROM payments WHERE id = " . (int)$ofAfter['shop_payment_id'])->fetch(PDO::FETCH_ASSOC);
-        assertTrue($payAfter && $payAfter['payment_for'] === 'fabric' && (int)$payAfter['payer_user_id'] === (int)$tailorRow['user_id'] && (int)$payAfter['receiver_user_id'] === $shopUserId && $payAfter['status'] === 'paid', 'Payment ledger records Tailor -> Fabric Shop transfer cleanly');
-
-        // Clean up standalone test rows
-        $db->prepare("DELETE FROM notifications WHERE user_id = ? AND title = 'تم سداد قيمة القماش من الخياط' ORDER BY id DESC LIMIT 1")->execute([$shopUserId]);
-        $db->prepare("DELETE FROM payments WHERE order_id = ?")->execute([$stlOrderId]);
-        $db->prepare("DELETE FROM orders WHERE id = ?")->execute([$stlOrderId]);
+} finally {
+    $db->exec("SET FOREIGN_KEY_CHECKS = 0");
+    if ($tempOrderId > 0) {
+        $db->prepare("DELETE FROM payments WHERE order_id = ?")->execute([$tempOrderId]);
+        $db->prepare("DELETE FROM order_status_history WHERE order_id = ?")->execute([$tempOrderId]);
+        $db->prepare("DELETE FROM fabric_order_status_history WHERE order_fabric_id IN (SELECT id FROM order_fabrics WHERE order_id = ?)")->execute([$tempOrderId]);
+        $db->prepare("DELETE FROM order_fabrics WHERE order_id = ?")->execute([$tempOrderId]);
+        $db->prepare("DELETE FROM orders WHERE id = ?")->execute([$tempOrderId]);
     }
-} catch (Throwable $e) {
-    echo "[ERROR] Exception in settlement test: " . $e->getMessage() . "\n";
-    $failed++;
+    if (!empty($tempUserIds)) {
+        $inList = implode(',', array_map('intval', $tempUserIds));
+        $db->exec("DELETE FROM notifications WHERE user_id IN ({$inList})");
+        $db->exec("DELETE FROM activity_logs WHERE user_id IN ({$inList})");
+        $db->exec("DELETE FROM fabrics WHERE shop_id IN (SELECT id FROM fabric_shops WHERE user_id IN ({$inList}))");
+        $db->exec("DELETE FROM fabric_shops WHERE user_id IN ({$inList})");
+        $db->exec("DELETE FROM tailors WHERE user_id IN ({$inList})");
+        $db->exec("DELETE FROM customers WHERE user_id IN ({$inList})");
+        $db->exec("DELETE FROM users WHERE id IN ({$inList})");
+    }
+    foreach ($origSequences as $rk => $rv) {
+        $db->prepare("UPDATE user_sequences SET current_number = ? WHERE role_type = ?")->execute([$rv, $rk]);
+    }
+    $db->exec("SET FOREIGN_KEY_CHECKS = 1");
 }
 
 echo "\n=== Summary: {$passed} passed, {$failed} failed ===\n";

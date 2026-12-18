@@ -12,7 +12,7 @@ USE `arova_db`;
 
 -- 1. Admin Account (Serial: 1001)
 INSERT INTO `users` (`id`, `username`, `full_name`, `phone_number`, `email`, `password_hash`, `role`, `status`, `created_at`) VALUES
-(1, '1001', 'مدير النظام (إدارة المنصة)', '774718164', 'admin@avora.ye', '$2y$10$J6RRbtISSpUwPhgKJKk/DuN1BFtx0/PQupjG8CEC6Xf4sv.8rmrvm', 'admin', 'active', NOW());
+(1, '1001', 'مدير النظام (إدارة المنصة)', '777777777', 'admin@avora.ye', '$2y$10$J6RRbtISSpUwPhgKJKk/DuN1BFtx0/PQupjG8CEC6Xf4sv.8rmrvm', 'admin', 'active', NOW());
 
 -- 2. Employee Account (Serial: 1002)
 INSERT INTO `users` (`id`, `username`, `full_name`, `phone_number`, `email`, `password_hash`, `role`, `status`, `created_at`) VALUES

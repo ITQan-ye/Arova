@@ -10,8 +10,8 @@ require_once __DIR__ . '/includes/bootstrap.php';
 // Group labels, descriptions, and icons mapping
 $groupMeta = [
     'hero' => [
-        'title' => 'البانر',
-        'desc' => 'تخصيص نصوص الهيرو، الشارات الترويجية، الأزرار، وروابط وصور واجهة البداية',
+        'title' => 'البانر وصور الواجهة',
+        'desc' => 'تخصيص نصوص وصور الهيرو (الشرائح الثلاث)، وصور صفحات تسجيل الدخول وإنشاء الحساب',
         'icon' => 'fas fa-panorama',
         'color' => '#612147'
     ],
@@ -69,10 +69,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         try {
             $db->beginTransaction();
 
-            // Handle Hero Image Uploads with strict MIME & image validation
+            // Handle Hero & Auth Image Uploads with strict MIME & image validation
             $uploadMap = [
-                'hero_image' => 'hero_image_file',
-                'hero_slide2_image' => 'hero_slide2_image_file'
+                'hero_image'          => 'hero_image_file',
+                'hero_slide2_image'   => 'hero_slide2_image_file',
+                'hero_slide3_image'   => 'hero_slide3_image_file',
+                'auth_login_image'    => 'auth_login_image_file',
+                'auth_register_image' => 'auth_register_image_file'
             ];
             foreach ($uploadMap as $settingKey => $fileKey) {
                 if (isset($_FILES[$fileKey]) && $_FILES[$fileKey]['error'] !== UPLOAD_ERR_NO_FILE) {
@@ -206,7 +209,15 @@ require_once __DIR__ . '/includes/layout-start.php';
                                 'maintenance_mode', 'allow_external_fabric', 'customer_auto_active', 
                                 'force_change_default_password', 'allow_home_measurements'
                             ]);
-                            $isFullWidth = str_contains($k, 'description') || str_contains($k, 'title') || $k === 'hero_image' || $k === 'hero_slide2_image';
+                            $imageKeys = ['hero_image', 'hero_slide2_image', 'hero_slide3_image', 'auth_login_image', 'auth_register_image'];
+                            $imageDefaultMap = [
+                                'hero_image'          => 'hero_fashion.png',
+                                'hero_slide2_image'   => 'hero_fashion2.png',
+                                'hero_slide3_image'   => 'img/f3.png',
+                                'auth_login_image'    => 'img/fashion2.png',
+                                'auth_register_image' => 'img/f3.png'
+                            ];
+                            $isFullWidth = str_contains($k, 'description') || str_contains($k, 'title') || in_array($k, $imageKeys, true);
                         ?>
                             <div style="display: flex; flex-direction: column; justify-content: space-between; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 1rem; transition: border-color 0.2s ease, box-shadow 0.2s ease; <?= $isFullWidth ? 'grid-column: 1 / -1;' : '' ?>">
                                 <div>
@@ -243,16 +254,23 @@ require_once __DIR__ . '/includes/layout-start.php';
                                             <option value="after" <?= $val === 'after' ? 'selected' : '' ?>>بعد الرقم (مثال: 5,000 <?= htmlspecialchars(appCurrency()) ?>)</option>
                                             <option value="before" <?= $val === 'before' ? 'selected' : '' ?>>قبل الرقم (مثال: <?= htmlspecialchars(appCurrency()) ?> 5,000)</option>
                                         </select>
-                                    <?php elseif ($k === 'hero_image' || $k === 'hero_slide2_image'): ?>
-                                        <div style="display: flex; gap: 1rem; align-items: center; background: #fff; border: 1px solid #CBD5E1; border-radius: 8px; padding: 0.75rem;">
-                                            <div style="width: 70px; height: 70px; border-radius: 6px; overflow: hidden; background: #F8FAFC; border: 1px solid #E2E8F0; flex-shrink: 0; display: flex; align-items: center; justify-content: center;">
+                                    <?php elseif (in_array($k, $imageKeys, true)): 
+                                        $defImgVal = $imageDefaultMap[$k] ?? 'img/fashion.png';
+                                        $defPreviewUrl = heroImageUrl($defImgVal);
+                                    ?>
+                                        <div style="display: flex; gap: 1rem; align-items: center; background: #fff; border: 1px solid #CBD5E1; border-radius: 8px; padding: 0.75rem; flex-wrap: wrap;">
+                                            <div style="width: 80px; height: 80px; border-radius: 6px; overflow: hidden; background: #F8FAFC; border: 1px solid #E2E8F0; flex-shrink: 0; display: flex; align-items: center; justify-content: center;">
                                                 <img id="preview_<?= $k ?>" src="<?= heroImageUrl($val) ?>" alt="" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.onerror=null; this.src='<?= asset('img/fashion.png') ?>';">
                                             </div>
-                                            <div style="flex: 1;">
-                                                <label style="font-size: 0.78rem; font-weight: 700; color: #475569; display: block; margin-bottom: 0.25rem;">رفع صورة جديدة (مفرغة بخلفية شفافة PNG أو WebP):</label>
-                                                <input type="file" name="<?= $k ?>_file" accept="image/*" class="form-control" style="font-size: 0.8rem; padding: 0.35rem 0.5rem; margin-bottom: 0.35rem;" onchange="previewHeroFile(this, 'preview_<?= $k ?>')">
-                                                <input type="hidden" name="settings[<?= htmlspecialchars($k) ?>]" value="<?= htmlspecialchars($val) ?>">
-                                                <small style="color: #64748B; font-size: 0.72rem;">اسم الملف الحالي: <code><?= htmlspecialchars($val) ?></code></small>
+                                            <div style="flex: 1; min-width: 240px;">
+                                                <label style="font-size: 0.78rem; font-weight: 700; color: #475569; display: block; margin-bottom: 0.25rem;">رفع صورة جديدة (PNG / JPG / WebP — يُفضل مفرغة للبانر):</label>
+                                                <input type="file" name="<?= $k ?>_file" id="file_<?= $k ?>" accept="image/png,image/jpeg,image/webp" class="form-control" style="font-size: 0.8rem; padding: 0.35rem 0.5rem; margin-bottom: 0.45rem;" onchange="previewHeroFile(this, 'preview_<?= $k ?>')">
+                                                <div style="display: flex; gap: 0.45rem; align-items: center;">
+                                                    <input type="text" name="settings[<?= htmlspecialchars($k) ?>]" id="val_<?= $k ?>" value="<?= htmlspecialchars($val) ?>" class="form-control" style="font-size: 0.76rem; font-family: monospace; padding: 0.28rem 0.5rem;" placeholder="اسم الملف أو رابط الصورة">
+                                                    <button type="button" class="btn btn-outline-secondary btn-sm" style="white-space: nowrap; font-size: 0.74rem; padding: 0.3rem 0.6rem;" onclick="resetVisualImage('<?= $k ?>', '<?= htmlspecialchars($defImgVal, ENT_QUOTES) ?>', '<?= htmlspecialchars($defPreviewUrl, ENT_QUOTES) ?>')" title="استعادة الصورة الافتراضية">
+                                                        <i class="fas fa-rotate-left"></i> افتراضي
+                                                    </button>
+                                                </div>
                                             </div>
                                         </div>
                                     <?php elseif (str_contains($k, 'description')): ?>
@@ -388,7 +406,7 @@ function confirmDiscardSettings() {
     }
 }
 
-// Live Image Preview for Hero Cutouts
+// Live Image Preview for Hero & Auth Visuals
 function previewHeroFile(input, previewId) {
     if (input.files && input.files[0]) {
         const reader = new FileReader();
@@ -400,6 +418,16 @@ function previewHeroFile(input, previewId) {
         };
         reader.readAsDataURL(input.files[0]);
     }
+}
+
+// Reset an interface image setting back to built-in default
+function resetVisualImage(key, defaultVal, defaultPreviewUrl) {
+    const valInput = document.getElementById('val_' + key);
+    const fileInput = document.getElementById('file_' + key);
+    const previewImg = document.getElementById('preview_' + key);
+    if (valInput) valInput.value = defaultVal;
+    if (fileInput) fileInput.value = '';
+    if (previewImg) previewImg.src = defaultPreviewUrl;
 }
 
 // Initial Hookup on DOM Ready
