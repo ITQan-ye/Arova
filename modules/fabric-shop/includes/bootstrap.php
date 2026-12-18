@@ -24,6 +24,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
 $currentUser = getCurrentUser();
 $db = getDBConnection();
+ensureOrderFabricsSchema($db);
 $userId = (int)($currentUser['id'] ?? 0);
 
 // Fetch Shop Details

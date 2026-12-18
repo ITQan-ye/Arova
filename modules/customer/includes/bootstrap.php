@@ -23,6 +23,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
 $currentUser = getCurrentUser();
 $db = getDBConnection();
+ensureOrderFabricsSchema($db);
 $customerId = getCurrentCustomerId($db, $currentUser['id']);
 $unreadNotifications = getCustomerUnreadNotificationCount($db, $currentUser['id']);
 

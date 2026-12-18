@@ -53,6 +53,66 @@ const UNIFIED_FABRIC_PENDING_SHOP_STATUSES = [
 ];
 
 /**
+ * Ensures `order_fabrics` has all unified lifecycle/replacement/settlement columns & non-unique order_id index.
+ * Runs at most once per request; zero DDL executed when schema is already up to date.
+ */
+function ensureOrderFabricsSchema(PDO $pdo): void {
+    static $checked = false;
+    if ($checked) {
+        return;
+    }
+    $checked = true;
+
+    try {
+        $existingCols = $pdo->query("SHOW COLUMNS FROM order_fabrics")->fetchAll(PDO::FETCH_COLUMN);
+        $colSet = array_flip($existingCols);
+
+        $alterParts = [];
+        $columnDefs = [
+            'is_active'                => "ADD COLUMN `is_active` TINYINT(1) NOT NULL DEFAULT 1 AFTER `status`",
+            'previous_order_fabric_id' => "ADD COLUMN `previous_order_fabric_id` INT UNSIGNED NULL AFTER `is_active`",
+            'rejection_reason'         => "ADD COLUMN `rejection_reason` TEXT NULL AFTER `previous_order_fabric_id`",
+            'rejected_by'              => "ADD COLUMN `rejected_by` INT UNSIGNED NULL AFTER `rejection_reason`",
+            'rejected_at'              => "ADD COLUMN `rejected_at` DATETIME NULL AFTER `rejected_by`",
+            'shop_settlement_status'   => "ADD COLUMN `shop_settlement_status` ENUM('unpaid', 'paid', 'not_required') NOT NULL DEFAULT 'unpaid' AFTER `rejected_at`",
+            'shop_settled_at'          => "ADD COLUMN `shop_settled_at` DATETIME NULL AFTER `shop_settlement_status`",
+            'shop_settlement_note'     => "ADD COLUMN `shop_settlement_note` VARCHAR(255) NULL AFTER `shop_settled_at`",
+            'shop_payment_id'          => "ADD COLUMN `shop_payment_id` INT UNSIGNED NULL AFTER `shop_settlement_note`",
+        ];
+
+        foreach ($columnDefs as $colName => $ddl) {
+            if (!isset($colSet[$colName])) {
+                $alterParts[] = $ddl;
+            }
+        }
+
+        $indexes = $pdo->query("SHOW INDEX FROM order_fabrics")->fetchAll(PDO::FETCH_ASSOC);
+        $hasOldUniqueOrderId = false;
+        $hasNonUniqueIdx = false;
+        foreach ($indexes as $idx) {
+            if ($idx['Key_name'] === 'order_id' && (int)$idx['Non_unique'] === 0) {
+                $hasOldUniqueOrderId = true;
+            }
+            if ($idx['Key_name'] === 'idx_of_order_id') {
+                $hasNonUniqueIdx = true;
+            }
+        }
+        if (!$hasNonUniqueIdx) {
+            $alterParts[] = "ADD INDEX `idx_of_order_id` (`order_id`)";
+        }
+        if ($hasOldUniqueOrderId) {
+            $alterParts[] = "DROP INDEX `order_id`";
+        }
+
+        if (!empty($alterParts)) {
+            $pdo->exec("ALTER TABLE `order_fabrics` " . implode(", ", $alterParts));
+        }
+    } catch (Throwable $e) {
+        error_log("[AROVA Schema Guard] order_fabrics check error: " . $e->getMessage());
+    }
+}
+
+/**
  * Renders unified fabric status as colored text (default) or badge
  */
 function renderUnifiedFabricStatus(string $status, bool $asBadge = false): string {

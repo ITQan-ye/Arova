@@ -34,7 +34,7 @@ CREATE TABLE `activity_logs` (
   KEY `idx_logs_user` (`user_id`),
   KEY `idx_logs_action` (`action`),
   CONSTRAINT `activity_logs_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -43,6 +43,7 @@ CREATE TABLE `activity_logs` (
 
 LOCK TABLES `activity_logs` WRITE;
 /*!40000 ALTER TABLE `activity_logs` DISABLE KEYS */;
+INSERT INTO `activity_logs` VALUES (1,1,'logout','تسجيل خروج','::1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0','2026-12-18 22:47:50'),(2,1,'login','تسجيل دخول ناجح','::1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0','2026-12-18 22:48:12'),(3,1,'logout','تسجيل خروج','::1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0','2026-12-18 22:49:49'),(4,1,'login','تسجيل دخول ناجح','::1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0','2026-12-18 22:50:05');
 /*!40000 ALTER TABLE `activity_logs` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -628,7 +629,7 @@ CREATE TABLE `login_attempts` (
   PRIMARY KEY (`id`),
   KEY `idx_attempts_ip` (`ip_address`,`attempted_at`),
   KEY `idx_attempts_user` (`identifier`,`attempted_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -637,6 +638,7 @@ CREATE TABLE `login_attempts` (
 
 LOCK TABLES `login_attempts` WRITE;
 /*!40000 ALTER TABLE `login_attempts` DISABLE KEYS */;
+INSERT INTO `login_attempts` VALUES (1,'1001','::1','2026-12-18 22:48:05',0),(2,'1001','::1','2026-12-18 22:48:12',1),(3,'1001','::1','2026-12-18 22:49:56',0),(4,'1001','::1','2026-12-18 22:49:59',0),(5,'1001','::1','2026-12-18 22:50:00',0),(6,'1001','::1','2026-12-18 22:50:05',1);
 /*!40000 ALTER TABLE `login_attempts` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -819,12 +821,21 @@ CREATE TABLE `order_fabrics` (
   `unit_price` decimal(10,2) NOT NULL,
   `total_price` decimal(10,2) NOT NULL,
   `status` varchar(50) NOT NULL DEFAULT 'awaiting_shop_review',
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `previous_order_fabric_id` int(10) unsigned DEFAULT NULL,
+  `rejection_reason` text DEFAULT NULL,
+  `rejected_by` int(10) unsigned DEFAULT NULL,
+  `rejected_at` datetime DEFAULT NULL,
+  `shop_settlement_status` enum('unpaid','paid','not_required') NOT NULL DEFAULT 'unpaid',
+  `shop_settled_at` datetime DEFAULT NULL,
+  `shop_settlement_note` varchar(255) DEFAULT NULL,
+  `shop_payment_id` int(10) unsigned DEFAULT NULL,
   `created_at` datetime DEFAULT current_timestamp(),
   `updated_at` datetime DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `order_id` (`order_id`),
   KEY `fabric_id` (`fabric_id`),
   KEY `shop_id` (`shop_id`),
+  KEY `idx_of_order_id` (`order_id`),
   CONSTRAINT `order_fabrics_ibfk_1` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`) ON DELETE CASCADE,
   CONSTRAINT `order_fabrics_ibfk_2` FOREIGN KEY (`fabric_id`) REFERENCES `fabrics` (`id`) ON DELETE SET NULL,
   CONSTRAINT `order_fabrics_ibfk_3` FOREIGN KEY (`shop_id`) REFERENCES `fabric_shops` (`id`) ON DELETE SET NULL
@@ -1414,4 +1425,4 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-12-18 22:12:19
+-- Dump completed on 2026-12-18 23:01:53

@@ -196,17 +196,22 @@ git pull origin main
 >   ```
 
 ### 3. تحديث قاعدة البيانات محلياً
-اختر **إحدى الطريقتين** التاليتين حسب وضع قاعدة بياناتك:
+تمت إضافة فحص تلقائي للهيكل (`ensureOrderFabricsSchema`) عند فتح لوحات التحكم لضمان توافق جدول `order_fabrics` تلقائياً، كما يمكنك التحديث بإحدى الطريقتين التاليتين:
 - **الطريقة (أ) — تحديث قاعدة بيانات قائمة دون مسح بياناتك الحالية:**
-  افتح تبويب **SQL** في `phpMyAdmin` داخل `arova_db` (أو نفذ عبر MySQL CLI) لتطبيق أعمدة التسوية الجديدة إذا لم تكن مضافة بعد:
+  افتح تبويب **SQL** في `phpMyAdmin` داخل `arova_db` (أو نفذ عبر MySQL CLI) لتحديث جدول `order_fabrics` بجميع أعمدة تتبع الاستبدال والتسوية:
   ```sql
   ALTER TABLE `order_fabrics`
+    ADD COLUMN IF NOT EXISTS `is_active` TINYINT(1) NOT NULL DEFAULT 1 AFTER `status`,
+    ADD COLUMN IF NOT EXISTS `previous_order_fabric_id` INT UNSIGNED NULL AFTER `is_active`,
+    ADD COLUMN IF NOT EXISTS `rejection_reason` TEXT NULL AFTER `previous_order_fabric_id`,
+    ADD COLUMN IF NOT EXISTS `rejected_by` INT UNSIGNED NULL AFTER `rejection_reason`,
+    ADD COLUMN IF NOT EXISTS `rejected_at` DATETIME NULL AFTER `rejected_by`,
     ADD COLUMN IF NOT EXISTS `shop_settlement_status` ENUM('unpaid','paid','not_required') NOT NULL DEFAULT 'unpaid' AFTER `rejected_at`,
     ADD COLUMN IF NOT EXISTS `shop_settled_at` DATETIME NULL AFTER `shop_settlement_status`,
     ADD COLUMN IF NOT EXISTS `shop_settlement_note` VARCHAR(255) NULL AFTER `shop_settled_at`,
     ADD COLUMN IF NOT EXISTS `shop_payment_id` INT UNSIGNED NULL AFTER `shop_settlement_note`;
   ```
-- **الطريقة (ب) — إعادة استيراد القاعدة الكاملة المحدّثة (للبيئة التجريبية):**
+- **الطريقة (ب) — إعادة استيراد القاعدة النظيفة المحدّثة (موصى به للبداية من جديد بحساب المدير فقط):**
   ```bash
   C:\xampp\mysql\bin\mysql.exe -u root arova_db < C:\xampp\htdocs\Arova\database\arova_db.sql
   ```

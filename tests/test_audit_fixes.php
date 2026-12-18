@@ -37,6 +37,10 @@ echo "=== AROVA Audit Verification Tests ===\n";
 
 // 1. Verify unified DB name & settings
 assertTrue($db->query("SELECT DATABASE()")->fetchColumn() === 'arova_db', 'Connected database name is lowercase arova_db');
+ensureOrderFabricsSchema($db);
+$ofCols = $db->query("SHOW COLUMNS FROM order_fabrics")->fetchAll(PDO::FETCH_COLUMN);
+$ofReqCols = ['is_active', 'previous_order_fabric_id', 'rejection_reason', 'rejected_by', 'rejected_at', 'shop_settlement_status', 'shop_settled_at', 'shop_settlement_note', 'shop_payment_id'];
+assertTrue(empty(array_diff($ofReqCols, $ofCols)), 'order_fabrics has all unified lifecycle & settlement columns');
 $tables = $db->query("SHOW TABLES")->fetchAll(PDO::FETCH_COLUMN);
 assertTrue(in_array('customer_settings', $tables, true), 'customer_settings table exists');
 assertTrue(in_array('tailor_settings', $tables, true), 'tailor_settings table exists');

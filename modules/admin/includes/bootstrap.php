@@ -24,12 +24,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 $adminUser = getCurrentUser();
 $adminId = (int)($adminUser['id'] ?? 0);
 $db = getDBConnection();
+ensureOrderFabricsSchema($db);
 
 // Global System Counters for Badges & Header
 $openComplaintsCount = (int)$db->query("SELECT COUNT(*) FROM complaints WHERE status IN ('open', 'under_review')")->fetchColumn();
 $suspendedUsersCount = (int)$db->query("SELECT COUNT(*) FROM users WHERE status = 'suspended'")->fetchColumn();
 $unverifiedTailorsCount = (int)$db->query("SELECT COUNT(*) FROM tailors WHERE is_verified = 0")->fetchColumn();
 $unverifiedShopsCount = (int)$db->query("SELECT COUNT(*) FROM fabric_shops WHERE is_verified = 0")->fetchColumn();
-$ordersCount = (int)$db->query("SELECT COUNT(*) FROM orders WHERE status = 'pending'")->fetchColumn();
+$ordersCount = (int)$db->query("SELECT COUNT(*) FROM orders WHERE status = 'pending_tailor_review'")->fetchColumn();
 $totalPendingVerifications = $unverifiedTailorsCount + $unverifiedShopsCount;
 
