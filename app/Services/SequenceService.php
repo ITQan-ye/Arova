@@ -69,6 +69,16 @@ class SequenceService {
 
         $nextNumber = ((int)$currentNumber) + 1;
 
+        // Ensure uniqueness if any serial already exists in users (e.g. seeded Admin 1001)
+        $chkStmt = $pdo->prepare("SELECT 1 FROM users WHERE username = ? LIMIT 1");
+        while (true) {
+            $chkStmt->execute([(string)$nextNumber]);
+            if (!$chkStmt->fetchColumn()) {
+                break;
+            }
+            $nextNumber++;
+        }
+
         // Update the counter
         $updateStmt = $pdo->prepare("
             UPDATE user_sequences 

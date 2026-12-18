@@ -112,6 +112,38 @@ assertTrue(file_exists(__DIR__ . '/../auth/forgot-password.php'), 'auth/forgot-p
 assertTrue(file_exists(__DIR__ . '/../terms.php'), 'terms.php exists');
 assertTrue(file_exists(__DIR__ . '/../privacy.php'), 'privacy.php exists');
 
+// 6b. Favicon (<link rel="icon") presence across all layout/auth heads & clean initial account sequences
+$headFiles = [
+    'includes/header.php',
+    'includes/dashboard-layout-start.php',
+    'modules/admin/includes/layout-start.php',
+    'modules/customer/includes/layout-start.php',
+    'modules/tailor/includes/layout-start.php',
+    'modules/fabric-shop/includes/layout-start.php',
+    'auth/login.php',
+    'auth/register.php',
+    'auth/forgot-password.php',
+];
+$allFaviconsOk = true;
+foreach ($headFiles as $hf) {
+    $src = file_get_contents(__DIR__ . '/../' . $hf);
+    if (strpos($src, '<link rel="icon"') === false || strpos($src, 'logo.png') === false) {
+        $allFaviconsOk = false;
+    }
+}
+assertTrue($allFaviconsOk, 'All 9 head layouts/auth pages include project logo favicon');
+
+$db->beginTransaction();
+$seqCust = SequenceService::generateNextSerialNumber($db, ROLE_CUSTOMER);
+$seqTailor = SequenceService::generateNextSerialNumber($db, ROLE_TAILOR);
+$seqShop = SequenceService::generateNextSerialNumber($db, ROLE_FABRIC_SHOP);
+$seqEmp = SequenceService::generateNextSerialNumber($db, ROLE_EMPLOYEE);
+$db->rollBack();
+assertTrue(
+    $seqCust === '2001' && $seqTailor === '3001' && $seqShop === '4001' && $seqEmp === '1002',
+    'Initial account sequences start from beginning (2001, 3001, 4001, 1002)'
+);
+
 // 7. Full End-to-End Fabric Lifecycle, Execution Gate, Rejection, Replacement, Stepper & Settlement Test
 // Uses ephemeral test actors created and completely cleaned up in finally so clean DB stays Admin-only.
 $tempUserIds = [];
@@ -253,6 +285,10 @@ try {
     foreach ($origSequences as $rk => $rv) {
         $db->prepare("UPDATE user_sequences SET current_number = ? WHERE role_type = ?")->execute([$rv, $rk]);
     }
+    foreach (['payments', 'order_status_history', 'fabric_order_status_history', 'order_fabrics', 'orders', 'fabrics', 'fabric_shops', 'tailors', 'customers', 'notifications', 'activity_logs'] as $emptyTbl) {
+        $db->exec("ALTER TABLE `{$emptyTbl}` AUTO_INCREMENT = 1");
+    }
+    $db->exec("ALTER TABLE `users` AUTO_INCREMENT = 2");
     $db->exec("SET FOREIGN_KEY_CHECKS = 1");
 }
 
